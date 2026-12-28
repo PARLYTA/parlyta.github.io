@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parlyta</title>
+<meta name="description" content="Parlyta: la parola italiana del giorno, in sei tentativi.">
+<meta name="theme-color" content="#121213">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%236aaa64'/%3E%3Ctext x='50' y='72' font-size='64' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="side">
+      <button class="icon" id="btn-help" aria-label="Come si gioca">?</button>
+    </div>
+    <h1>Parlyta</h1>
+    <div class="side right">
+      <button class="icon" id="btn-stats" aria-label="Statistiche">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 11V3h-4v6H8v12h12V11zM10 5h2v14h-2zM6 11H4v10h2zm12 2h2v6h-2z"/></svg>
+      </button>
+      <button class="icon" id="btn-settings" aria-label="Impostazioni">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </div>
+  </header>
+  <div id="theme-tag" hidden></div>
+  <main id="board" aria-label="Griglia di gioco"></main>
+  <div id="keyboard" aria-label="Tastiera"></div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="modal" id="modal-help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="sheet">
+    <button class="close" data-close aria-label="Chiudi">✕</button>
+    <h2 id="help-title">Come si gioca</h2>
+    <p>Indovina la parola del giorno in <b>6 tentativi</b>. È la stessa per tutti e cambia a mezzanotte.</p>
+    <p>Ogni tentativo deve essere una parola italiana di <b>5 lettere</b>. Dopo l'invio i colori ti dicono quanto sei vicino.</p>
+    <div class="ex">
+      <span class="tile correct">T</span><span class="tile present">E</span><span class="tile absent">R</span><span class="tile absent">R</span><span class="tile absent">A</span>
+    </div>
+    <ul class="legend">
+      <li><span class="dot correct"></span> lettera giusta al posto giusto</li>
+      <li><span class="dot present"></span> lettera presente, ma in un altro posto</li>
+      <li><span class="dot absent"></span> lettera assente</li>
+    </ul>
+    <h3>Accenti</h3>
+    <p>Le lettere accentate <b>à è ì ò ù</b> sono lettere a sé: <i>città</i> non è <i>citta</i>. Se usi la tastiera del computer, anche é í á ó ú valgono come à è ì ò ù. A fine partita la parola compare con l'accento giusto.</p>
+    <h3>Parole a tema</h3>
+    <p>Nei giorni di festa (Natale, Pasqua, Halloween…) la parola è a tema.</p>
+    <p class="fine">Definizioni dal <a href="https://it.wiktionary.org/" target="_blank" rel="noopener">Wikizionario</a> (CC BY-SA 4.0), con alcune definizioni redazionali. Elenco delle parole: dizionario italiano di <a href="https://www.libreoffice.org/" target="_blank" rel="noopener">LibreOffice</a> (GPL 3), Wikizionario. <a href="LICENSE" target="_blank" rel="noopener">Licenza (GPL 3)</a>.</p>
+  </div>
+</div>
+
+<div class="modal" id="modal-stats" hidden role="dialog" aria-modal="true" aria-labelledby="stats-title">
+  <div class="sheet">
+    <button class="close" data-close aria-label="Chiudi">✕</button>
+    <div id="end" hidden>
+      <h2 id="end-title"></h2>
+      <div id="end-word"></div>
+      <div id="end-theme" hidden></div>
+      <ul id="end-defs"></ul>
+      <p class="fine" id="end-src" hidden></p>
+    </div>
+    <h2 id="stats-title">Statistiche</h2>
+    <div id="stats-nums"></div>
+    <h3>Distribuzione dei tentativi</h3>
+    <div id="stats-dist"></div>
+    <div id="after" hidden>
+      <div class="next"><span>Prossima parola tra</span><b id="countdown">--:--:--</b></div>
+      <button id="btn-share" class="primary">Condividi</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-settings" hidden role="dialog" aria-modal="true" aria-labelledby="set-title">
+  <div class="sheet">
+    <button class="close" data-close aria-label="Chiudi">✕</button>
+    <h2 id="set-title">Impostazioni</h2>
+    <label class="switch"><span>Tema scuro</span><input type="checkbox" id="set-dark"></label>
+    <label class="switch"><span>Colori ad alto contrasto<small>arancione e blu invece di verde e giallo</small></span><input type="checkbox" id="set-contrast"></label>
+  </div>
+</div>
+
+<script src="data/answers.js"></script>
+<script src="data/valid.js"></script>
+<script src="data/themes.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
