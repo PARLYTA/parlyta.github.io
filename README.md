@@ -7,14 +7,16 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 
 - Parole di 5 lettere, una sola modalità: la parola del giorno.
 - Le lettere accentate `à è ì ò ù` sono lettere a sé (*città* ≠ *citta*). Da tastiera fisica anche `é í á ó ú` valgono come `è ì à ò ù`. A fine partita la parola compare con l'accento corretto.
-- Ogni soluzione ha una definizione, mostrata a fine partita.
+- Ogni soluzione ha una definizione, mostrata a fine partita. Per le forme (plurali, femminili, voci verbali) la definizione dice di quale parola sono e che cosa significa quella parola. Le parole il cui significato non era verificabile non sono tra le soluzioni (restano accettate come tentativi).
+- Animazioni: nelle impostazioni si scelgono *Attive* (predefinito), *Sistema* (segue l'impostazione del dispositivo) o *Spente*.
+- Tastiera classica: Invio a sinistra e Canc a destra della riga `z x c v b n m`, sotto la riga con le lettere accentate.
 - La condivisione dei risultati usa lo stesso formato di Par🇮🇹le: `Parlyta n°N X/6` + griglia di emoji.
 
 ## Peperoncino e grafica
 
 - Il peperoncino sostituisce il vecchio termometro: cambia faccia in base a quanto ci si avvicina (`img/*.webp`, 6 stati) e commenta con un fumetto. Toccandolo si ottiene una battuta (a volte un suggerimento... a modo suo).
 - Il logotipo è un SVG inline in `index.html`; icone e manifest in `img/` e `manifest.webmanifest`.
-- 8 stili (Tramonto è quello iniziale), ciascuno chiaro e scuro, più alto contrasto. Sfondi in `bg/`, font Fraunces in `fonts/`.
+- 8 stili (Tramonto è quello iniziale), ciascuno chiaro e scuro, più alto contrasto. Sfondi in `bg/` (versione stretta per i telefoni, `*-largo.svg` per gli schermi larghi), font Fraunces in `fonts/`.
 
 ## Come funziona la parola del giorno
 
@@ -34,7 +36,7 @@ Le parole speciali dei giorni di festa hanno la precedenza sulla parola ordinari
 | `data/battute.js` | le frasi del peperoncino (fumetto): errori, reazioni, vittoria, sconfitta, tocchi. Si modificano a mano: una frase per riga, tra virgolette |
 
 Le parole provengono da dizionari liberi: Wikizionario italiano e inglese (CC BY-SA 4.0), dizionario italiano di LibreOffice (GPL 3).
-Le definizioni sono quelle del Wikizionario, tranne alcune scritte a mano (segnalate come «redazionali» nel gioco).
+Le definizioni vengono dal Wikizionario, rielaborate in redazione; alcune sono scritte a mano (nel gioco compaiono come «redazionali» o «con adattamenti redazionali»).
 
 ## Licenza
 

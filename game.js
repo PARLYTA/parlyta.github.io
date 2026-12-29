@@ -11,8 +11,8 @@
   var LAYOUT = [
     'q w e r t y u i o p'.split(' '),
     'a s d f g h j k l'.split(' '),
-    ['_'].concat('z x c v b n m'.split(' ')).concat(['Canc']),
-    ACCENTS.concat(['Invio'])
+    ['Invio'].concat('z x c v b n m'.split(' ')).concat(['Canc']),
+    ACCENTS
   ];
 
   /* ---------- utilità ---------- */
@@ -24,7 +24,11 @@
     } catch (e) { return null; }
   }
   function chars(s) { return Array.prototype.slice.call(s); }
-  function reduced() { return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function reduced() {   // animazioni: 'on' (predefinito) | 'auto' (segue il sistema) | 'off'
+    var a = (settings && settings.anim) || 'on';
+    if (a === 'off') return true;
+    return a === 'auto' && !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
 
   /* ---------- dati ---------- */
   function decodeAnswers() {
@@ -130,6 +134,10 @@
     h.setAttribute('data-theme', th);
     h.setAttribute('data-palette', settings.palette || 'tramonto');
     h.setAttribute('data-contrast', settings.contrast ? '1' : '0');
+    h.setAttribute('data-anim', reduced() ? 'off' : 'on');
+    Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (settings.anim || 'on')));
+    });
     var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = (getComputedStyle(h).getPropertyValue('--bg') || '').trim() || (th === 'dark' ? '#170a12' : '#fffcfa');
     Array.prototype.forEach.call(document.querySelectorAll('#seg-theme button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (settings.theme || 'auto')));
@@ -234,20 +242,18 @@
   }
   // le tessere si colorano una dopo l'altra "riempiendosi" dal basso
   function reveal(r, guess, ev, done, instant) {
-    var tiles = rowEls[r].children, L = chars(guess), STEP = 140;
+    var tiles = rowEls[r].children, L = chars(guess), STEP = reduced() ? 0 : 230, MID = reduced() ? 0 : 330, END = reduced() ? 60 : 900;
     if (instant) { paintRow(r, L, ev); return done && done(); }
     busy = true;
     for (var i = 0; i < LEN; i++) (function (i) {
-      setTimeout(function () {
-        tiles[i].classList.add('reveal', 'r-' + CLS[ev[i]]);
-        tiles[i].setAttribute('data-s', CLS[ev[i]]);
-      }, i * STEP);
+      setTimeout(function () { tiles[i].classList.add('reveal', 'r-' + CLS[ev[i]]); }, i * STEP);             // inizia il giro
+      setTimeout(function () { tiles[i].setAttribute('data-s', CLS[ev[i]]); }, i * STEP + MID);                // a meta' giro cambia colore
     })(i);
     setTimeout(function () {
       busy = false;
       for (var j = 0; j < LEN; j++) tiles[j].classList.remove('reveal', 'r-correct', 'r-present', 'r-absent');
       done && done();
-    }, (LEN - 1) * STEP + 820);
+    }, (LEN - 1) * STEP + END);
   }
 
   /* ---------- fine partita ---------- */
@@ -264,7 +270,7 @@
     if (quiet) return;
     if (won) {
       var tiles = rowEls[r].children;
-      for (var i = 0; i < LEN; i++) { tiles[i].style.animationDelay = (i * 90) + 'ms'; tiles[i].classList.add('wave'); }
+      for (var i = 0; i < LEN; i++) { tiles[i].style.animationDelay = (i * 110) + 'ms'; tiles[i].classList.add('wave'); }
       chiliRain();
     } else toast(displayWord().toUpperCase(), 3500);
     setTimeout(function () { openStats(); }, won ? 2200 : 1800);
@@ -435,9 +441,10 @@
     var cv = $('confetti'), ctx = cv.getContext('2d');
     var W = cv.width = window.innerWidth, H = cv.height = window.innerHeight;
     var cols = ['#e5173f', '#ff3d6e', '#ff5a2d', '#ec2f78'], ps = [], i;
-    for (i = 0; i < 16; i++) ps.push({
-      x: Math.random() * W, y: -30 - Math.random() * H * .45, vy: 1.5 + Math.random() * 1.3, vx: (Math.random() - .5) * .6,
-      ph: Math.random() * 6.28, r: Math.random() * 6.28, vr: (Math.random() - .5) * .04, s: 18 + Math.random() * 14, c: cols[i % cols.length]
+    var N = Math.round(Math.min(56, Math.max(26, W * H / 24000))), K = Math.max(1, Math.min(1.7, Math.min(W, H) / 560));
+    for (i = 0; i < N; i++) ps.push({
+      x: Math.random() * W, y: -30 - Math.random() * H * .55, vy: (2.6 + Math.random() * 2) * Math.max(1, K * .85), vx: (Math.random() - .5) * .8,
+      ph: Math.random() * 6.28, r: Math.random() * 6.28, vr: (Math.random() - .5) * .07, s: (22 + Math.random() * 20) * K, c: cols[i % cols.length]
     });
     var t0 = null;
     function frame(t) {
@@ -488,8 +495,9 @@
       main.appendChild(document.createTextNode(' — ' + d[0]));
       d.slice(1).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; more.appendChild(li); });
       var ed = window.PARLYTA_ED && window.PARLYTA_ED.indexOf(SOL.word) >= 0;
+      var mix = window.PARLYTA_MIX && window.PARLYTA_MIX.indexOf(SOL.word) >= 0;
       src.hidden = false;
-      src.textContent = ed ? 'Definizione redazionale.' : 'Fonte: Wikizionario (CC BY-SA 4.0).';
+      src.textContent = ed ? 'Definizione redazionale.' : mix ? 'Fonte: Wikizionario (CC BY-SA 4.0), con adattamenti redazionali.' : 'Fonte: Wikizionario (CC BY-SA 4.0).';
     }, force);
   }
   function fillEnd() {
@@ -603,6 +611,7 @@
     document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = hideAll; });
     document.querySelectorAll('.modal').forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) hideAll(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('#seg-theme button'), function (b) { b.onclick = function () { setSetting('theme', b.getAttribute('data-v')); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) { b.onclick = function () { setSetting('anim', b.getAttribute('data-v')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) { b.onclick = function () { setSetting('palette', b.getAttribute('data-p')); }; });
     $('set-contrast').onchange = function () { setSetting('contrast', this.checked); };
     $('btn-share').onclick = doShare;
