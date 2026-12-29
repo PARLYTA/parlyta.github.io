@@ -14,7 +14,7 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 
 ## Modalità infinita
 
-Finita la parola del giorno compare «∞ Continua a giocare»: parole a caso, una dopo l'altra, senza fine.
+Finita la parola del giorno compare «Continua a giocare» (con l'icona dell'infinito): parole a caso, una dopo l'altra, senza fine. **Senza aver finito la parola del giorno l'infinita non si apre.** Dalla barra in alto («← Parola del giorno») o dalle statistiche si torna sempre alla parola del giorno; la partita infinita resta salvata.
 - Ordine diverso per ogni dispositivo (seme casuale), mai in sequenza con la parola del giorno e senza le parole dei prossimi 400 giorni (non si anticipa nulla).
 - Statistiche e serie proprie («Statistiche ∞», «Serie infinita»), separate da quelle giornaliere. Condivisione: `Parlyta ∞ n°k X/6`.
 - Si torna alla parola del giorno dalla schermata finale. Chiudendo e riaprendo la pagina si riprende da dove si era.

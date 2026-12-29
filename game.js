@@ -24,6 +24,7 @@
     } catch (e) { return null; }
   }
   var SND = window.PSND || (function () { var o = {}; ['enable', 'unlock', 'hold', 'key', 'del', 'nope', 'tile', 'near', 'win', 'lose', 'chime', 'rain', 'heart', 'fire'].forEach(function (n) { o[n] = function () { }; }); return o; })();
+  var INF_SVG = '<svg class="inf" viewBox="0 0 32 16" aria-hidden="true" focusable="false"><path d="M16 8C13 3 9 2.5 6.5 3.5C3.5 4.7 3 11 6.5 12.5C9 13.5 13 13 16 8C19 3 23 2.5 25.5 3.5C28.5 4.7 29 11 25.5 12.5C23 13.5 19 13 16 8Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function chars(s) { return Array.prototype.slice.call(s); }
   function reduced() {   // animazioni: 'on' (predefinito) | 'auto' (segue il sistema) | 'off'
     var a = (settings && settings.anim) || 'on';
@@ -444,7 +445,7 @@
   function updateOver() {
     var over = state.status !== 'playing';
     $('keyboard').hidden = over; $('over').hidden = !over;
-    $('btn-inf-over').textContent = MODE === 'inf' ? '∞ Prossima parola' : '∞ Continua a giocare';
+    $('btn-inf-over').innerHTML = INF_SVG + (MODE === 'inf' ? ' Prossima parola' : ' Continua a giocare');
   }
 
   /* ---------- effetti sulla riga ---------- */
@@ -739,13 +740,14 @@
     });
     $('end-streak').innerHTML = (MODE === 'inf' ? 'Serie infinita: ' : 'Serie giornaliera: ') + '<b>' + stats.streak + '</b>';
     $('next-box').hidden = MODE === 'inf';
-    $('btn-inf').textContent = MODE === 'inf' ? '∞ Prossima parola' : '∞ Continua a giocare';
+    $('btn-inf').innerHTML = INF_SVG + (MODE === 'inf' ? ' Prossima parola' : ' Continua a giocare');
     showDefs();
   }
 
   /* ---------- statistiche ---------- */
   function openStats() {
-    $('stats-title').textContent = (MODE === 'inf' ? 'Statistiche ∞' : 'Statistiche') + (TEST ? ' di prova' : '');
+    $('stats-title').innerHTML = 'Statistiche' + (MODE === 'inf' ? ' ' + INF_SVG : '') + (TEST ? ' di prova' : '');
+    $('btn-daily-top').hidden = MODE !== 'inf' || state.status !== 'playing';
     $('stats-note').hidden = !TEST; $('modal-stats').querySelector('.sheet').classList.toggle('is-test', TEST);
     $('btn-daily').hidden = MODE !== 'inf';
     var nums = $('stats-nums'); nums.innerHTML = '';
@@ -852,7 +854,7 @@
       var lp = document.querySelector('h1.logo path'), lw = 600, ls = lw / 1050;
       if (lp && window.Path2D) { c.save(); c.translate((W - lw) / 2, 78); c.scale(ls, ls); c.fillStyle = fg; c.fill(new Path2D(lp.getAttribute('d')), 'evenodd'); c.restore(); }
       if (mimg) c.drawImage(mimg, (W - 330) / 2, 200, 330, 330);
-      var nm = MODE === 'inf' ? (TEST ? 'Parlyta ∞ prova' : 'Parlyta ∞ n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
+      var nm = MODE === 'inf' ? (TEST ? 'Parlyta infinita prova' : 'Parlyta infinita n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
       c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fg; c.font = '900 76px ' + disp; c.fillText(nm, W / 2, 620);
       c.fillStyle = won ? cols.c : muted; c.font = '700 44px ' + body;
       c.fillText(won ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto', W / 2, 678);
@@ -972,12 +974,18 @@
   function modeUI() {
     var inf = MODE === 'inf', pr = $('proof');
     document.documentElement.setAttribute('data-mode', MODE);
-    if (inf) { pr.hidden = false; pr.textContent = '∞ Modalità infinita · parola n°' + state.n + (TEST ? ' · prova' : ''); }
+    if (inf) {
+      pr.hidden = false; pr.textContent = '';
+      var tx = document.createElement('span'); tx.innerHTML = INF_SVG + ' Modalità infinita · parola n°' + state.n + (TEST ? ' · prova' : '');
+      var bk = document.createElement('button'); bk.type = 'button'; bk.className = 'proof-back'; bk.textContent = '← Parola del giorno'; bk.onclick = enterDaily;
+      pr.appendChild(tx); pr.appendChild(bk);
+    }
     else { pr.textContent = 'Anteprima di prova: non conta per le statistiche'; pr.hidden = !TEST; }
   }
   function switchBoard() { hideBubble(); stopRain(); resetBoard(); restoreGame(); modeUI(); }
   function enterInfinite(resume) {
     if (LOCKED || busy) return;
+    if ((MODE === 'daily' ? state : D.state).status === 'playing') { toast('Prima la parola del giorno', 2200); return; }   // l'infinita si sblocca solo dopo la parola del giorno
     hideAll();
     if (MODE === 'daily') D = { state: state, stats: stats, sol: SOL };
     if (!INF.state || (!resume && INF.state.status !== 'playing')) newInfWord();
@@ -1060,6 +1068,7 @@
     $('btn-inf').onclick = function () { enterInfinite(false); };
     $('btn-inf-over').onclick = function () { enterInfinite(false); };
     $('btn-daily').onclick = enterDaily;
+    $('btn-daily-top').onclick = enterDaily;
 
     var tabbing = false;   // vero dopo un Tab: allora Invio/Spazio attivano il pulsante con il focus, invece di inviare la parola
     document.addEventListener('mousedown', function () { tabbing = false; }, true);
