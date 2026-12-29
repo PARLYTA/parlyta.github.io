@@ -23,6 +23,7 @@
       localStorage.setItem(k, JSON.stringify(v));
     } catch (e) { return null; }
   }
+  var SND = window.PSND || (function () { var o = {}; ['enable', 'unlock', 'hold', 'key', 'del', 'nope', 'tile', 'near', 'win', 'lose', 'chime', 'rain', 'heart', 'fire'].forEach(function (n) { o[n] = function () { }; }); return o; })();
   function chars(s) { return Array.prototype.slice.call(s); }
   function reduced() {   // animazioni: 'on' (predefinito) | 'auto' (segue il sistema) | 'off'
     var a = (settings && settings.anim) || 'on';
@@ -89,7 +90,13 @@
     var n = dayNumber(y, m, d), N = ANS.length;
     return { word: orderFor(Math.floor((n - 1) / N))[(((n - 1) % N) + N) % N] };
   }
-  function nowParts() { var d = new Date(); return [d.getFullYear(), d.getMonth(), d.getDate()]; }
+  // anteprima: ogni "nuova partita di prova" sposta la data indietro di un giorno (solo con ?anteprima prima del lancio)
+  var TOFF = 0;
+  try {
+    var rd = new Date();
+    if (/[?&]anteprima(&|=|$)/.test(location.search) && dayNumber(rd.getFullYear(), rd.getMonth(), rd.getDate()) < 1) TOFF = Math.max(0, parseInt(localStorage.getItem('parlyta-prova:off'), 10) || 0);
+  } catch (e) { }
+  function nowParts() { var d = new Date(Date.now() - TOFF * 864e5); return [d.getFullYear(), d.getMonth(), d.getDate()]; }
 
   var P = nowParts();
   var N_TODAY = dayNumber(P[0], P[1], P[2]);
@@ -115,12 +122,52 @@
   var state = store(SK + 'state');
   if (!state || state.n !== N_TODAY || state.word !== SOL.word) state = { n: N_TODAY, word: SOL.word, rows: [], status: 'playing', counted: false };
   var stats = store(SK + 'stats') || { played: 0, wins: 0, streak: 0, max: 0, lastWin: 0, dist: [0, 0, 0, 0, 0, 0] };
+  if (!stats.hist || typeof stats.hist !== 'object') stats.hist = {};   // giorno -> tentativi usati (1..6), 0 = persa
+  function recompute(st) {
+    var days = Object.keys(st.hist).map(Number).sort(function (a, b) { return a - b; });
+    st.played = 0; st.wins = 0; st.streak = 0; st.max = 0; st.lastWin = 0; st.dist = [0, 0, 0, 0, 0, 0];
+    days.forEach(function (n) {
+      var r = st.hist[n]; st.played++;
+      if (r > 0) { st.wins++; st.dist[r - 1]++; st.streak = (st.lastWin === n - 1) ? st.streak + 1 : 1; st.lastWin = n; if (st.streak > st.max) st.max = st.streak; }
+      else st.streak = 0;
+    });
+  }
   var cur = [];
   var busy = false;
   var keyState = {};
-  var rowEls = [], keyEls = {};
+  var rowEls = [], keyEls = {}, heatEls = [];
 
-  function save() { store(SK + 'state', state); store(SK + 'stats', stats); }
+  /* modalità infinita: dopo la parola del giorno si può continuare con parole a caso.
+     Ordine proprio di ogni dispositivo (seme casuale), senza le parole dei prossimi 400 giorni. Statistiche a parte. */
+  var D = { state: state, stats: stats, sol: SOL };          // partita del giorno: resta qui mentre si gioca all'infinito
+  var MODE = 'daily', dateChanged = false;
+  var INF = store(SK + 'inf');
+  if (!INF || !INF.seed) INF = { seed: (Math.random() * 4294967296) >>> 0, i: 0, k: 0, state: null, stats: { played: 0, wins: 0, streak: 0, max: 0, dist: [0, 0, 0, 0, 0, 0] } };
+  var infOrder = null;
+  function infList() {
+    if (infOrder) return infOrder;
+    var rnd = mulberry32(INF.seed), a = ANS.slice();
+    for (var j = a.length - 1; j > 0; j--) { var k = Math.floor(rnd() * (j + 1)), x = a[j]; a[j] = a[k]; a[k] = x; }
+    return (infOrder = a);
+  }
+  function soonWords() {   // parole del giorno dei prossimi 400 giorni (non si regalano in anticipo)
+    var d0 = Date.UTC(P[0], P[1], P[2]) + Math.max(0, 1 - N_TODAY) * 864e5, skip = {};
+    for (var k = 0; k < 400; k++) { var dt = new Date(d0 + k * 864e5); skip[solutionFor(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()).word] = 1; }
+    return skip;
+  }
+  function newInfWord() {
+    var order = infList(), skip = soonWords();
+    if (INF.state) INF.i++;
+    var guard = 0; while (skip[order[INF.i % order.length]] && guard++ < order.length) INF.i++;
+    INF.k = (INF.k || 0) + 1;
+    INF.state = { n: INF.k, word: order[INF.i % order.length], rows: [], status: 'playing', counted: false };
+    store(SK + 'inf', INF);
+  }
+
+  function save() {
+    if (MODE === 'daily') { store(SK + 'state', state); store(SK + 'stats', stats); }
+    else { INF.state = state; INF.stats = stats; store(SK + 'inf', INF); }
+  }
 
   /* ---------- aspetto ---------- */
   var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -134,6 +181,7 @@
     h.setAttribute('data-theme', th);
     h.setAttribute('data-palette', settings.palette || 'tramonto');
     h.setAttribute('data-contrast', settings.contrast ? '1' : '0');
+    h.setAttribute('data-marks', settings.marks ? '1' : '0');
     h.setAttribute('data-anim', reduced() ? 'off' : 'on');
     Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (settings.anim || 'on')));
@@ -146,6 +194,9 @@
       b.setAttribute('aria-pressed', String(b.getAttribute('data-p') === (settings.palette || 'tramonto')));
     });
     $('set-contrast').checked = !!settings.contrast;
+    $('set-marks').checked = !!settings.marks;
+    $('set-sound').checked = !!settings.sound;
+    SND.enable(!!settings.sound);
   }
   function setSetting(k, v) { settings[k] = v; store('parlyta:settings', settings); applySettings(); }
 
@@ -157,10 +208,13 @@
 
   /* ---------- griglia e tastiera ---------- */
   function buildBoard() {
-    var g = document.createElement('div'); g.className = 'grid';
+    var g = document.createElement('div'); g.className = 'grid'; g.setAttribute('role', 'grid'); g.setAttribute('aria-label', 'Griglia di gioco, sei tentativi');
     for (var r = 0; r < TRIES; r++) {
       var row = document.createElement('div'); row.className = 'row';
-      for (var c = 0; c < LEN; c++) { var t = document.createElement('div'); t.className = 'tile'; row.appendChild(t); }
+      row.setAttribute('role', 'row');
+      for (var c = 0; c < LEN; c++) { var t = document.createElement('div'); t.className = 'tile'; t.setAttribute('role', 'gridcell'); row.appendChild(t); }
+      var hm = document.createElement('img'); hm.className = 'heat future'; hm.alt = ''; hm.src = 'img/neutral.webp'; hm.width = 24; hm.height = 24; hm.draggable = false; hm.setAttribute('aria-hidden', 'true');
+      row.appendChild(hm); heatEls.push(hm);
       g.appendChild(row); rowEls.push(row);
     }
     $('board').appendChild(g);
@@ -182,11 +236,18 @@
       kb.appendChild(row);
     });
   }
+  function tilesOf(r) { return rowEls[r].querySelectorAll('.tile'); }
+  var SRTXT = { c: 'giusta, al posto giusto', p: 'presente, ma in un altro posto', a: 'assente' };
+  function setTileLabel(t, r, i, letter, ev) {
+    t.setAttribute('aria-label', 'Tentativo ' + (r + 1) + ', lettera ' + (i + 1) + ': ' + (letter ? letter.toUpperCase() + (ev ? ', ' + SRTXT[ev] : '') : 'vuota'));
+  }
+  function say_sr(text) { var el = $('sr'); if (!el) return; el.textContent = ''; setTimeout(function () { el.textContent = text; }, 40); }
   function paintRow(r, letters, evals) {
-    var tiles = rowEls[r].children;
+    var tiles = tilesOf(r);
     for (var i = 0; i < LEN; i++) {
       var t = tiles[i];
       t.textContent = letters[i] || '';
+      setTileLabel(t, r, i, letters[i], evals && evals[i]);
       if (evals) t.setAttribute('data-s', CLS[evals[i]]);
       else if (letters[i]) t.setAttribute('data-s', 'filled');
       else t.removeAttribute('data-s');
@@ -196,6 +257,7 @@
     Object.keys(keyEls).forEach(function (k) {
       keyEls[k].classList.remove('correct', 'present', 'absent');
       if (keyState[k]) keyEls[k].classList.add(CLS[keyState[k]]);
+      keyEls[k].setAttribute('aria-label', k.toUpperCase() + (keyState[k] ? ', ' + SRTXT[keyState[k]] : ''));
     });
   }
   var RANK = { a: 1, p: 2, c: 3 };
@@ -212,73 +274,177 @@
   function press(k) {
     if (LOCKED || busy || state.status !== 'playing') return;
     if (k === 'Invio') return submit();
-    if (k === 'Canc') { cur.pop(); return paintRow(state.rows.length, cur); }
-    if (cur.length < LEN) { cur.push(k); paintRow(state.rows.length, cur); }
+    if (k === 'Canc') { cur.pop(); SND.del(); paintRow(state.rows.length, cur); return markCursor(); }
+    if (cur.length < LEN) {
+      cur.push(k); SND.key(); paintRow(state.rows.length, cur); markCursor();
+      if (state.rows.length === TRIES - 1) buzz(7);   // ultimo tentativo: ogni tasto "batte"
+    }
+  }
+  /* cursore lampeggiante sulla prossima tessera e Invio che pulsa quando la parola e' completa */
+  function markCursor() {
+    Array.prototype.forEach.call(document.querySelectorAll('.tile.cursor'), function (t) { t.classList.remove('cursor'); });
+    var en = document.querySelector('.key.enter'); if (en) en.classList.remove('ready');
+    var r = state.rows.length;
+    if (LOCKED || state.status !== 'playing' || r >= TRIES) return;
+    var t = tilesOf(r)[cur.length]; if (t) t.classList.add('cursor');
+    if (en && cur.length === LEN) en.classList.add('ready');
+  }
+  /* peperoncino accanto a ogni riga: prende il colore del nostro peperoncino (blu = lontano, grigio, giallo, rosso = caldo) */
+  function heatId(r) {
+    var ev = evaluate(state.rows[r], SOL.word), nc = ev.filter(function (e) { return e === 'c'; }).length;
+    if (nc === LEN) return 'victory';
+    if (r === TRIES - 1) return 'defeat';
+    return mascotFor(ev, 1);
+  }
+  function setHeat(el, id, cls) {
+    var src = 'img/' + id + '.webp';
+    if (el.getAttribute('data-m') !== id) { el.setAttribute('data-m', id); el.src = src; }
+    el.className = 'heat ' + cls;
+  }
+  function updateHeat(justDone) {
+    var rows = state.rows.length;
+    for (var r = 0; r < TRIES; r++) {
+      var el = heatEls[r];
+      if (r < rows) {
+        var nc = evaluate(state.rows[r], SOL.word).filter(function (e) { return e === 'c'; }).length;
+        setHeat(el, heatId(r), 'past' + (nc >= 4 ? ' hot' : '') + (justDone === r ? ' pop' : ''));
+      } else if (r === rows && state.status === 'playing') setHeat(el, rows === TRIES - 1 ? 'grimace' : 'neutral', 'now' + (rows === TRIES - 1 ? ' last hot' : ''));
+      else setHeat(el, 'neutral', 'future');
+    }
+  }
+  /* tensione: con 2 tentativi rimasti iniziano le fiamme, all'ultimo i bordi ardono */
+  function setTension() {
+    var left = TRIES - state.rows.length, lvl = state.status !== 'playing' ? 0 : left <= 1 ? 2 : left === 2 ? 1 : 0;
+    document.documentElement.setAttribute('data-tension', String(lvl));
+    SND.heart(lvl === 2); SND.fire(lvl >= 1);
+  }
+  /* scintille dalle tessere */
+  var FX = null;
+  function fxCanvas() {
+    if (!FX) { var cv = document.createElement('canvas'); cv.id = 'fx'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); FX = { cv: cv, ctx: cv.getContext('2d'), ps: [], run: false }; }
+    return FX;
+  }
+  function cssVar(n, fb) { return (getComputedStyle(document.documentElement).getPropertyValue(n) || '').trim() || fb; }
+  function fxBurst(el, color, n, power) {
+    if (reduced() || !el) return;
+    var f = fxCanvas(), dpr = Math.min(2, window.devicePixelRatio || 1), W = window.innerWidth, H = window.innerHeight;
+    if (f.cv.width !== Math.round(W * dpr) || f.cv.height !== Math.round(H * dpr)) { f.cv.width = Math.round(W * dpr); f.cv.height = Math.round(H * dpr); }
+    f.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, v = (60 + Math.random() * 170) * power;
+      f.ps.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 1, d: .5 + Math.random() * .5, r: 2 + Math.random() * 3.2, c: Math.random() < .3 ? '#ffd23f' : color });
+    }
+    if (!f.run) { f.run = true; var t0 = performance.now(); requestAnimationFrame(function loop(t) {
+      var dt = Math.min(.05, (t - t0) / 1000); t0 = t; f.ctx.clearRect(0, 0, W, H);
+      f.ps = f.ps.filter(function (p) { return p.life > 0; });
+      f.ps.forEach(function (p) {
+        p.life -= dt / p.d; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .985;
+        f.ctx.globalAlpha = Math.max(0, p.life); f.ctx.fillStyle = p.c; f.ctx.beginPath(); f.ctx.arc(p.x, p.y, p.r * Math.max(.3, p.life), 0, 6.283); f.ctx.fill();
+      });
+      if (f.ps.length) requestAnimationFrame(loop); else { f.run = false; f.ctx.clearRect(0, 0, W, H); }
+    }); }
   }
   function submit() {
     var r = state.rows.length, guess = cur.join('');
-    if (cur.length < LEN) { nope(r); return say(pick(Q.corta) || 'Lettere insufficienti'); }
-    if (!VALID[guess]) { nope(r); return say(pick(Q.inesistente) || 'Parola non presente nel dizionario'); }
+    if (cur.length < LEN) { nope(r); return say(line(Q.corta, 'corta') || 'Lettere insufficienti'); }
+    if (!VALID[guess]) { nope(r); return say(line(Q.inesistente, 'inesistente') || 'Parola non presente nel dizionario'); }
     var ev = evaluate(guess, SOL.word);
-    state.rows.push(guess); cur = []; save();
+    state.rows.push(guess); cur = []; save(); markCursor();
     reveal(r, guess, ev, function () {
       noteKeys(guess, ev); paintKeys();
+      say_sr('Tentativo ' + (r + 1) + ': ' + chars(guess).map(function (ch, q) { return ch.toUpperCase() + ' ' + SRTXT[ev[q]]; }).join('; ') + '.');
       var won = guess === SOL.word;
+      if (!won && ev.filter(function (e) { return e === 'c'; }).length === LEN - 1) SND.near();
       setMascot(mascotFor(ev, TRIES - state.rows.length));
       if (!won) rowEffect(r, ev);
       if (won) state.status = 'won'; else if (state.rows.length >= TRIES) state.status = 'lost';
+      updateHeat(r); setTension();
       var mid = mascotId;
-      if (state.status === 'won') say(pick(Q[winKey(state.rows.length)]), 2200);
-      else if (state.status === 'lost') say(pick(Q.sconfitta), 1800);
-      else say(pick(reactionPool(ev, mid)), 2800);
+      if (state.status === 'won') say(line(QM[winKey(state.rows.length)], 'vittoria'), 2200);
+      else if (state.status === 'lost') say(line(Q.sconfitta, 'sconfitta'), 1800);
+      else if (TRIES - state.rows.length === 1 && Math.random() < .65) say(line(Q.ultima, 'ultima'), 3400);   // dopo il quinto tentativo: "ultima chance" al posto della reazione (65%)
+      else say(reactionLine(ev, mid), 2800);
       if (state.status !== 'playing') finish(won, r);
-      save();
+      markCursor(); save();
     });
   }
   function nope(r) {
-    var el = rowEls[r];
+    var el = rowEls[r]; buzz([20, 30, 20]); SND.nope();
     el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
     setTimeout(function () { el.classList.remove('nope'); }, 700);
   }
-  // le tessere si colorano una dopo l'altra "riempiendosi" dal basso
+  // le tessere si girano una dopo l'altra; negli ultimi tentativi o con tante lettere giuste la rivelazione rallenta (suspense)
   function reveal(r, guess, ev, done, instant) {
-    var tiles = rowEls[r].children, L = chars(guess), STEP = reduced() ? 0 : 230, MID = reduced() ? 0 : 330, END = reduced() ? 60 : 900;
+    var tiles = tilesOf(r), L = chars(guess), nc = ev.filter(function (e) { return e === 'c'; }).length;
+    var tense = !reduced() && (r >= 3 || nc >= 3);
+    var OFF = reduced() ? [0, 0, 0, 0, 0] : tense ? [0, 250, 540, 900, 1420] : [0, 230, 460, 690, 920];
+    var MID = reduced() ? 0 : 330, END = reduced() ? 60 : 900;
     if (instant) { paintRow(r, L, ev); return done && done(); }
     busy = true;
     for (var i = 0; i < LEN; i++) (function (i) {
-      setTimeout(function () { tiles[i].classList.add('reveal', 'r-' + CLS[ev[i]]); }, i * STEP);             // inizia il giro
-      setTimeout(function () { tiles[i].setAttribute('data-s', CLS[ev[i]]); }, i * STEP + MID);                // a meta' giro cambia colore
+      if (tense && i === LEN - 1) setTimeout(function () { tiles[i].classList.add('hold'); buzz([28, 70, 28]); }, OFF[i] - 430);   // l'ultima tessera trema prima di girarsi
+      setTimeout(function () { tiles[i].classList.remove('hold'); tiles[i].classList.add('reveal', 'r-' + CLS[ev[i]]); }, OFF[i]);   // inizia il giro
+      setTimeout(function () {                                                                                                      // a meta' giro cambia colore
+        tiles[i].setAttribute('data-s', CLS[ev[i]]); setTileLabel(tiles[i], r, i, L[i], ev[i]); SND.tile(ev[i], i); tickMascot(ev[i]);
+        if (ev[i] === 'c') { fxBurst(tiles[i], cssVar('--correct-bg', '') || cssVar('--correct', '#ff3d6e'), 8, 1); buzz(12); }
+        else if (ev[i] === 'p') fxBurst(tiles[i], cssVar('--present-bg', '') || cssVar('--present', '#fbbf24'), 3, .7);
+      }, OFF[i] + MID);
     })(i);
     setTimeout(function () {
       busy = false;
-      for (var j = 0; j < LEN; j++) tiles[j].classList.remove('reveal', 'r-correct', 'r-present', 'r-absent');
+      for (var j = 0; j < LEN; j++) tiles[j].classList.remove('reveal', 'r-correct', 'r-present', 'r-absent', 'hold');
       done && done();
-    }, (LEN - 1) * STEP + END);
+    }, OFF[LEN - 1] + END);
   }
 
   /* ---------- fine partita ---------- */
+  var MILES = [3, 7, 14, 30, 50, 100];
   function finish(won, r, quiet) {
+    var newDay = 0;
     if (!state.counted) {
-      state.counted = true; stats.played++;
-      if (won) {
-        stats.wins++; stats.dist[state.rows.length - 1]++;
-        stats.streak = (stats.lastWin === state.n - 1) ? stats.streak + 1 : 1;
-        stats.lastWin = state.n; if (stats.streak > stats.max) stats.max = stats.streak;
-      } else stats.streak = 0;
+      state.counted = true;
+      if (MODE === 'daily') { stats.hist[state.n] = won ? state.rows.length : 0; recompute(stats); }
+      else {     // infinita: contatori semplici, separati
+        stats.played++;
+        if (won) { stats.wins++; stats.dist[state.rows.length - 1]++; stats.streak = (stats.streak || 0) + 1; if (stats.streak > stats.max) stats.max = stats.streak; }
+        else stats.streak = 0;
+      }
+      if (won && MODE === 'daily' && !quiet) newDay = stats.streak;
     }
-    updateOver();
+    updateOver(); updateStreak(newDay > 0);
     if (quiet) return;
+    if (newDay > 0 && MILES.indexOf(newDay) >= 0) setTimeout(function () { SND.chime(); toast('Serie di ' + newDay + ' giorni di fila!', 2800); }, 3400);
     if (won) {
-      var tiles = rowEls[r].children;
-      for (var i = 0; i < LEN; i++) { tiles[i].style.animationDelay = (i * 110) + 'ms'; tiles[i].classList.add('wave'); }
-      chiliRain();
-    } else toast(displayWord().toUpperCase(), 3500);
+      SND.win();
+      var tiles = tilesOf(r);
+      for (var i = 0; i < LEN; i++) (function (i) {
+        tiles[i].style.animationDelay = (i * 110) + 'ms'; tiles[i].classList.add('wave');
+        setTimeout(function () { fxBurst(tiles[i], cssVar('--correct-bg', '') || cssVar('--correct', '#ff3d6e'), 16, 1.5); }, 140 + i * 110);
+      })(i);
+      chiliRain(); SND.rain(6);
+    } else { SND.lose(); toast(displayWord().toUpperCase(), 3500); }
     setTimeout(function () { openStats(); }, won ? 2200 : 1800);
+  }
+  /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono come badge sul trofeo */
+  function streakTier(n) { return n >= 30 ? 5 : n >= 14 ? 4 : n >= 7 ? 3 : n >= 3 ? 2 : 1; }
+  function updateStreak(bump) {
+    var s = D.stats, n = s.streak || 0, alive = !LOCKED && n > 0 && s.lastWin >= N_TODAY - 1, risk = alive && s.lastWin < N_TODAY;
+    ['streak', 'sflame'].forEach(function (id) {
+      var el = $(id); if (!el) return;
+      el.classList.toggle('on', alive); el.classList.toggle('risk', risk); el.setAttribute('data-tier', String(streakTier(n)));
+      if (bump && alive) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    });
+    $('streak-n').textContent = String(n); $('sflame-n').textContent = n > 99 ? '99+' : String(n);
+    var msg = alive ? 'Serie: ' + n + (n === 1 ? ' giorno' : ' giorni') + ' di fila' + (risk ? '. Gioca oggi per non perderla' : '') : '';
+    $('streak').setAttribute('aria-label', msg || 'Serie di vittorie'); $('streak').title = msg;
+    $('btn-stats').setAttribute('aria-label', 'Risultati e statistiche' + (msg ? '. ' + msg : ''));
   }
   function displayWord() { return (window.PARLYTA_DISP && window.PARLYTA_DISP[SOL.word]) || SOL.word; }
   function updateOver() {
     var over = state.status !== 'playing';
     $('keyboard').hidden = over; $('over').hidden = !over;
+    $('btn-inf-over').textContent = MODE === 'inf' ? '∞ Prossima parola' : '∞ Continua a giocare';
   }
 
   /* ---------- effetti sulla riga ---------- */
@@ -295,7 +461,7 @@
     el.classList.add(cls); setTimeout(function () { el.classList.remove(cls); }, ms);
   }
   function shuffleRow(r) {
-    var tiles = rowEls[r].children;
+    var tiles = tilesOf(r);
     if (reduced() || !tiles[0].animate) return;
     var step = tiles[1].getBoundingClientRect().left - tiles[0].getBoundingClientRect().left;
     busy = true;
@@ -340,6 +506,13 @@
     if (reduced()) return;
     img.classList.add(id === 'neutral' ? 'idle' : 'a-' + id);
   }
+  /* durante la rivelazione la mascotte reagisce a ogni tessera: giusta = salto, altro posto = tentenna, assente = smorfia */
+  function tickMascot(e) {
+    if (reduced()) return;
+    var img = $('mascot-img'), id = e === 'c' ? 'happy' : e === 'p' ? 'neutral' : 'grimace';
+    img.setAttribute('data-m', id); img.src = 'img/' + id + '.webp';
+    img.className = 'mimg'; void img.offsetWidth; img.classList.add('tk-' + e);
+  }
   function setMascot(id, quiet) {
     var img = $('mascot-img'); mascotId = id;
     img.setAttribute('data-m', id); img.src = 'img/' + id + '.webp';
@@ -348,11 +521,24 @@
   }
   /* fumetto: frasi in data/battute.js */
   var Q = window.PARLYTA_QUIPS || {}, bubbleT = null;
-  function pick(list) { return list && list.length ? list[Math.floor(Math.random() * list.length)] : ''; }
+  /* ogni frase esce una volta prima che qualunque altra si ripeta; mai due uguali di fila */
+  var BAGS = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function pick(list) {
+    if (!list || !list.length) return '';
+    if (list.length === 1 || !BAGS) return list[Math.floor(Math.random() * list.length)];
+    var b = BAGS.get(list); if (!b) { b = { rest: [], last: -1 }; BAGS.set(list, b); }
+    if (!b.rest.length) {
+      for (var i = 0; i < list.length; i++) b.rest.push(i);
+      for (var j = b.rest.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)), t = b.rest[j]; b.rest[j] = b.rest[k]; b.rest[k] = t; }
+      if (b.rest[b.rest.length - 1] === b.last) { var q = b.rest.shift(); b.rest.splice(Math.floor(b.rest.length / 2), 0, q); }
+    }
+    b.last = b.rest.pop(); return list[b.last];
+  }
   function hideBubble() { clearTimeout(bubbleT); var b = $('bubble'); if (b) b.hidden = true; document.querySelector('header').classList.remove('talk'); }
   /* contorno del fumetto: ovale irregolare (commenti) o scoppio a punte (insulti), con la codina verso il peperoncino */
-  var BOOM = ['corta', 'inesistente', 'furioso', 'sconfitta'];
-  function isBoom(text) { for (var i = 0; i < BOOM.length; i++) if (Q[BOOM[i]] && Q[BOOM[i]].indexOf(text) >= 0) return true; return false; }
+  var BOOM = ['corta', 'inesistente', 'zero', 'furioso', 'sconfitta'], BOOMSET = {};
+  BOOM.forEach(function (k) { (Q[k] || []).concat((Q.rare && Q.rare[k]) || []).forEach(function (t) { BOOMSET[t] = 1; }); });
+  function isBoom(text) { return !!BOOMSET[text]; }
   function tailDown() { return !!(window.matchMedia && matchMedia('(min-width: 1360px) and (min-height: 700px)').matches); }
   function bubbleShape(w, h, text, boom, down) {
     var seed = 7, i; for (i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) % 99991;
@@ -408,63 +594,96 @@
   function say(text, ms) {
     if (!text) return;
     var b = $('bubble'), boom = isBoom(text);
-    $('btxt').textContent = text; b.setAttribute('data-k', boom ? 'boom' : 'round'); b.hidden = false; document.querySelector('header').classList.add('talk');
+    $('btxt').textContent = text; b.setAttribute('data-k', boom ? 'boom' : 'round'); b.classList.toggle('long', text.length > 46); b.hidden = false; document.querySelector('header').classList.add('talk');
     drawBubble(b, text, boom);
     b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
     clearTimeout(bubbleT); bubbleT = setTimeout(hideBubble, ms || (2300 + text.length * 25));
   }
   function winKey(n) { return n <= 1 ? 'vittoria1' : n <= 3 ? 'vittoria3' : n <= 5 ? 'vittoria5' : 'vittoria6'; }
-  function reactionPool(ev, id) {
-    var n = { c: 0, p: 0, a: 0 }; ev.forEach(function (e) { n[e]++; });
-    if (n.c === 4) return Q.quasi;
-    if (n.c === 0 && n.p === LEN) return Q.anagramma;
-    return Q[{ happy: 'contento', neutral: 'neutro', grimace: 'smorfia', furious: 'furioso' }[id]];
+  /* elenchi uniti (la vittoria generica si somma a quella del numero di tentativi; zero/una si sommano alle reazioni furiose o di smorfia) */
+  function cat() { var o = []; for (var i = 0; i < arguments.length; i++) o = o.concat(arguments[i] || []); return o; }
+  var QM = {
+    zero: cat(Q.zero, Q.furioso), unaF: cat(Q.una, Q.furioso), unaS: cat(Q.una, Q.smorfia),
+    vittoria1: cat(Q.vittoria1, Q.vittoria), vittoria3: cat(Q.vittoria3, Q.vittoria), vittoria5: cat(Q.vittoria5, Q.vittoria), vittoria6: cat(Q.vittoria6, Q.vittoria)
+  };
+  var RARE = Q.rare || {};
+  /* ordinarie 80%, rare 20% (se per quell'occasione ce ne sono) */
+  function line(pool, rareKey) {
+    var r = rareKey && RARE[rareKey];
+    if (r && r.length && Math.random() < .2) return pick(r);
+    return pick(pool);
   }
-  function moodPool() {
-    if (state.status === 'won') return Q[winKey(state.rows.length)];
-    if (state.status === 'lost') return Q.sconfitta;
-    if (!state.rows.length) return Q.inizio;
-    return reactionPool(evaluate(state.rows[state.rows.length - 1], SOL.word), mascotId) || Q.neutro;
+  function reactionLine(ev, id) {
+    var n = { c: 0, p: 0, a: 0 }; ev.forEach(function (e) { n[e]++; });
+    if (n.c === 4) return line(Q.quasi, 'quasi');
+    if (n.c === 0 && n.p === LEN) return line(Q.anagramma, 'anagramma');
+    if (n.c + n.p === 0) return line(QM.zero, 'zero');
+    if (n.c + n.p === 1) return line(n.c ? QM.unaS : QM.unaF, 'una');
+    var k = { happy: 'contento', neutral: 'neutro', grimace: 'smorfia', furious: 'furioso' }[id] || 'neutro';
+    return line(Q[k], k === 'furioso' ? 'zero' : 'reazione');
+  }
+  function moodLine() {
+    if (state.status === 'won') return line(QM[winKey(state.rows.length)], 'vittoria');
+    if (state.status === 'lost') return line(Q.sconfitta, 'sconfitta');
+    if (!state.rows.length) return line(Q.inizio, 'inizio');
+    return reactionLine(evaluate(state.rows[state.rows.length - 1], SOL.word), mascotId);
   }
   function mascotSays() {
     // toccandolo: spesso risponde il troll, altrimenti commenta l'ultima situazione
-    say(Math.random() < .45 ? pick(Q.troll) : pick(moodPool()), 3200);
+    say(Math.random() < .45 ? line(Q.troll, 'troll') : moodLine(), 3200);
   }
 
 
-  /* pioggia di peperoncini (canvas, nessuna libreria) */
-  var CH = null;
+  /* pioggia di peperoncini: tutti i nostri peperoncini colorati (canvas, nessuna libreria), su tre piani di profondità */
+  var RAIN = null, RAIN_NAMES = ['victory', 'happy', 'neutral', 'grimace', 'furious', 'defeat'], RAIN_W = [.28, .2, .1, .16, .16, .1];
+  function rainImgs(cb) {
+    if (RAIN) return cb(RAIN);
+    var out = [], left = RAIN_NAMES.length;
+    RAIN_NAMES.forEach(function (n, i) {
+      var im = new Image(); im.onload = im.onerror = function () { if (--left === 0) { RAIN = out; cb(out); } };
+      out[i] = im; im.src = 'img/' + n + '.webp';
+    });
+  }
+  var rainRun = 0;
+  function stopRain() { rainRun++; var cv = $('confetti'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
   function chiliRain() {
     if (reduced()) return;
-    if (!CH) CH = {
-      body: new Path2D('M150 150 C120 250 170 385 300 438 C360 462 420 452 440 424 C380 420 330 360 322 270 C318 210 300 160 238 140 C205 130 162 128 150 150 Z'),
-      cap: new Path2D('M142 156 C128 120 160 96 200 100 C232 104 250 124 244 152 C226 142 196 150 142 156 Z'),
-      stalk: new Path2D('M196 104 C196 70 214 52 246 46 C240 66 232 82 226 104 Z')
-    };
-    var cv = $('confetti'), ctx = cv.getContext('2d');
-    var W = cv.width = window.innerWidth, H = cv.height = window.innerHeight;
-    var cols = ['#e5173f', '#ff3d6e', '#ff5a2d', '#ec2f78'], ps = [], i;
-    var N = Math.round(Math.min(56, Math.max(26, W * H / 24000))), K = Math.max(1, Math.min(1.7, Math.min(W, H) / 560));
-    for (i = 0; i < N; i++) ps.push({
-      x: Math.random() * W, y: -30 - Math.random() * H * .55, vy: (2.6 + Math.random() * 2) * Math.max(1, K * .85), vx: (Math.random() - .5) * .8,
-      ph: Math.random() * 6.28, r: Math.random() * 6.28, vr: (Math.random() - .5) * .07, s: (22 + Math.random() * 20) * K, c: cols[i % cols.length]
+    var myRun = ++rainRun;
+    rainImgs(function (imgs) {
+      if (myRun !== rainRun) return;
+      var cv = $('confetti'), ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
+      var W = window.innerWidth, H = window.innerHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var K = Math.max(1, Math.min(2.2, Math.min(W, H) / 520)), darkTheme = document.documentElement.getAttribute('data-theme') === 'dark';
+      var N = Math.round(Math.min(160, Math.max(80, W * H / 8500))), ps = [], i, j;
+      function pickImg() { var x = Math.random(), acc = 0; for (var q = 0; q < RAIN_W.length; q++) { acc += RAIN_W[q]; if (x < acc) return imgs[q]; } return imgs[0]; }
+      for (i = 0; i < N; i++) {
+        var z = Math.random();    // 0 = lontano (piccolo, lento, sbiadito) ... 1 = vicino (grande, veloce)
+        ps.push({
+          im: pickImg(), z: z, s: (30 + z * 56 + Math.random() * 12) * K,
+          x: Math.random() * W, y: -60 - Math.random() * H * .9, vy: (150 + z * 300 + Math.random() * 60) * Math.sqrt(K),
+          ph: Math.random() * 6.28, sw: 14 + Math.random() * 26, r: Math.random() * 6.28, vr: (Math.random() - .5) * 1.8, a: .6 + .4 * z
+        });
+      }
+      ps.sort(function (p, q) { return p.z - q.z; });
+      var t0 = null, last = null, DUR = 6800;
+      function frame(t) {
+        if (t0 === null) { t0 = t; last = t; }
+        var dt = Math.min(.05, (t - last) / 1000); last = t;
+        ctx.clearRect(0, 0, W, H);
+        var alive = false, fade = Math.max(0, Math.min(1, (DUR - (t - t0)) / 1100));
+        for (j = 0; j < ps.length; j++) {
+          var p = ps[j]; p.y += p.vy * dt; p.ph += dt * 2.2; p.r += p.vr * dt;
+          if (p.y < H + p.s) alive = true; else continue;
+          ctx.save(); ctx.globalAlpha = p.a * fade; ctx.translate(p.x + Math.sin(p.ph) * p.sw, p.y); ctx.rotate(p.r);
+          if (p.im === imgs[5] && darkTheme) { ctx.shadowColor = 'rgba(255,255,255,.75)'; ctx.shadowBlur = 9 * dpr; }
+          ctx.drawImage(p.im, -p.s / 2, -p.s / 2, p.s, p.s);
+          ctx.restore();
+        }
+        if (alive && t - t0 < DUR && myRun === rainRun) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
+      }
+      requestAnimationFrame(frame);
     });
-    var t0 = null;
-    function frame(t) {
-      if (t0 === null) t0 = t;
-      ctx.clearRect(0, 0, W, H);
-      var alive = false;
-      ps.forEach(function (p) {
-        p.ph += .04; p.y += p.vy; p.x += p.vx + Math.sin(p.ph) * .5; p.r += p.vr;
-        if (p.y < H + 60) alive = true;
-        ctx.save(); ctx.globalAlpha = Math.max(0, Math.min(1, (4200 - (t - t0)) / 900)) * .92; ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.scale(p.s / 330, p.s / 330); ctx.translate(-280, -295);
-        ctx.fillStyle = p.c; ctx.fill(CH.body);
-        ctx.fillStyle = '#2a7bff'; ctx.fill(CH.cap); ctx.fill(CH.stalk);
-        ctx.restore();
-      });
-      if (alive && t - t0 < 4200) requestAnimationFrame(frame); else ctx.clearRect(0, 0, W, H);
-    }
-    requestAnimationFrame(frame);
   }
 
   /* ---------- definizioni (caricate a parte, e in anticipo) ---------- */
@@ -508,17 +727,27 @@
     $('end').hidden = !done;
     if (!done) return;
     var em = $('end-mascot'), eid = state.status === 'won' ? 'victory' : 'defeat';
-    var ql = state.status === 'won' ? Q[winKey(n)] : Q.sconfitta;
-    $('end-quip').textContent = ql && ql.length ? ql[((state.n || 0) * 7 + n) % ql.length] : '';
+    var ql = state.status === 'won' ? QM[winKey(n)] : Q.sconfitta;
+    $('end-quip').textContent = ql && ql.length ? ql[((((state.n || 0) * 7 + n) % ql.length) + ql.length) % ql.length] : '';
     em.hidden = false; em.setAttribute('data-m', eid); em.src = 'img/' + eid + '.webp'; playMascot(em, eid, false);
     $('end-kicker').textContent = state.status === 'won' ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto';
-    $('end-word').textContent = displayWord();
-    $('end-streak').innerHTML = 'Serie giornaliera: <b>' + stats.streak + '</b>';
+    $('end').classList.toggle('won', state.status === 'won');
+    var wd = displayWord(), ew = $('end-word'); ew.textContent = ''; ew.setAttribute('role', 'img'); ew.setAttribute('aria-label', wd);
+    chars(wd).forEach(function (ch, i, a) {
+      var sp = document.createElement('span'); sp.className = 'wl'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = ch;
+      sp.style.setProperty('--i', String(i)); sp.style.setProperty('--n', String(a.length)); sp.style.setProperty('--nm', String(Math.max(1, a.length - 1))); ew.appendChild(sp);
+    });
+    $('end-streak').innerHTML = (MODE === 'inf' ? 'Serie infinita: ' : 'Serie giornaliera: ') + '<b>' + stats.streak + '</b>';
+    $('next-box').hidden = MODE === 'inf';
+    $('btn-inf').textContent = MODE === 'inf' ? '∞ Prossima parola' : '∞ Continua a giocare';
     showDefs();
   }
 
   /* ---------- statistiche ---------- */
   function openStats() {
+    $('stats-title').textContent = (MODE === 'inf' ? 'Statistiche ∞' : 'Statistiche') + (TEST ? ' di prova' : '');
+    $('stats-note').hidden = !TEST; $('modal-stats').querySelector('.sheet').classList.toggle('is-test', TEST);
+    $('btn-daily').hidden = MODE !== 'inf';
     var nums = $('stats-nums'); nums.innerHTML = '';
     [[stats.played, 'Giocate'], [stats.played ? Math.round(100 * stats.wins / stats.played) : 0, '% vittorie'],
      [stats.streak, 'Serie attuale'], [stats.max, 'Serie migliore']].forEach(function (x) {
@@ -533,15 +762,38 @@
     });
     fillEnd(); countdown(); show('modal-stats');
   }
-  function show(id) { hideBubble(); $(id).hidden = false; }
-  function hideAll() { document.querySelectorAll('.modal').forEach(function (m) { m.hidden = true; }); }
+  var lastFocus = null;
   function anyOpen() { return Array.prototype.some.call(document.querySelectorAll('.modal'), function (m) { return !m.hidden; }); }
+  function show(id) {
+    hideBubble(); SND.hold(true);
+    if (!anyOpen()) { var a = document.activeElement; lastFocus = a && a !== document.body ? a : null; }
+    var m = $(id); m.hidden = false; $('app').inert = true;     // sotto la finestra non si arriva più con Tab
+    var sh = m.querySelector('.sheet'); if (sh) sh.setAttribute('tabindex', '-1');
+    try { (sh || m).focus({ preventScroll: true }); } catch (e) { }     // il focus va alla scheda (senza anello): il primo Tab arriva su ✕
+  }
+  function hideAll() {
+    var was = anyOpen(); SND.hold(false);
+    document.querySelectorAll('.modal').forEach(function (m) { m.hidden = true; });
+    $('app').inert = false;
+    if (was && lastFocus && document.contains(lastFocus) && lastFocus.offsetParent !== null) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { } }
+    lastFocus = null;
+  }
+  function trapTab(e) {   // Tab resta dentro la finestra aperta
+    var m = Array.prototype.filter.call(document.querySelectorAll('.modal'), function (x) { return !x.hidden; })[0]; if (!m) return;
+    var f = Array.prototype.filter.call(m.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'), function (x) { return !x.disabled && !x.hidden && x.offsetParent !== null; });
+    if (!f.length) { e.preventDefault(); return; }
+    var first = f[0], last = f[f.length - 1], a = document.activeElement;
+    if (!m.contains(a)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (a === first || a === m.querySelector('.sheet'))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+  }
 
   /* ---------- condivisione (formato identico a Par🇮🇹le) ---------- */
   function shareText() {
     var dark = document.documentElement.getAttribute('data-theme') === 'dark', hc = !!settings.contrast;
     var sq = { c: hc ? '🟧' : '🟩', p: hc ? '🟦' : '🟨', a: dark ? '⬛' : '⬜' };
-    var head = (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n) + ' ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
+    var name = MODE === 'inf' ? (TEST ? 'Parlyta ∞ prova' : 'Parlyta ∞ n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
+    var head = name + ' ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
     var grid = state.rows.map(function (g) { return evaluate(g, SOL.word).map(function (e) { return sq[e]; }).join(''); }).join('\n');
     return head + '\n\n' + grid;
   }
@@ -571,7 +823,178 @@
     }
     copyAndTell(text);
   }
+  /* carta immagine 1080x1350: logo, esito e pallini colorati. Niente lettere: non rivela la parola */
+  function tileFill(st) {
+    var t = document.createElement('span'); t.className = 'tile'; t.setAttribute('data-s', st); t.style.cssText = 'position:fixed;left:-99px;top:0;visibility:hidden';
+    document.body.appendChild(t); var v = (getComputedStyle(t).getPropertyValue('--fill') || '').trim(); t.remove();
+    return v || (st === 'correct' ? '#e11d48' : st === 'present' ? '#fbbf24' : '#6b6585');
+  }
+  function cardBlob(cb) {
+    var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var c = cv.getContext('2d'), won = state.status === 'won', n = state.rows.length;
+    var bg = cssVar('--bg', '#fff'), fg = cssVar('--fg', '#222'), muted = cssVar('--muted', '#888'), line = cssVar('--line', '#ddd');
+    var cols = { c: tileFill('correct'), p: tileFill('present'), a: tileFill('absent') };
+    var disp = cssVar('--font-display', 'serif'), body = getComputedStyle(document.body).fontFamily || 'sans-serif';
+    function draw(mimg) {
+      c.fillStyle = bg; c.fillRect(0, 0, W, H);
+      var gl = c.createRadialGradient(W / 2, 360, 20, W / 2, 360, 760); gl.addColorStop(0, won ? cols.p : cols.a); gl.addColorStop(1, 'rgba(0,0,0,0)');
+      c.save(); c.globalAlpha = won ? .30 : .16; c.fillStyle = gl; c.fillRect(0, 0, W, H); c.restore();
+      if (won) {   // raggi dietro la mascotte
+        var rc = document.createElement('canvas'); rc.width = W; rc.height = H; var r2 = rc.getContext('2d');
+        r2.translate(W / 2, 360); r2.fillStyle = cols.p;
+        for (var k = 0; k < 16; k++) { r2.rotate(Math.PI / 8); r2.beginPath(); r2.moveTo(0, 0); r2.lineTo(-95, -760); r2.lineTo(95, -760); r2.closePath(); r2.fill(); }
+        r2.setTransform(1, 0, 0, 1, 0, 0); r2.globalCompositeOperation = 'destination-in';
+        var rg = r2.createRadialGradient(W / 2, 360, 40, W / 2, 360, 700); rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+        r2.fillStyle = rg; r2.fillRect(0, 0, W, H);
+        c.save(); c.globalAlpha = .26; c.drawImage(rc, 0, 0); c.restore();
+      }
+      c.strokeStyle = line; c.lineWidth = 6; c.beginPath(); (c.roundRect || c.rect).call(c, 28, 28, W - 56, H - 56, 44); c.stroke();
+      var lp = document.querySelector('h1.logo path'), lw = 600, ls = lw / 1050;
+      if (lp && window.Path2D) { c.save(); c.translate((W - lw) / 2, 78); c.scale(ls, ls); c.fillStyle = fg; c.fill(new Path2D(lp.getAttribute('d')), 'evenodd'); c.restore(); }
+      if (mimg) c.drawImage(mimg, (W - 330) / 2, 200, 330, 330);
+      var nm = MODE === 'inf' ? (TEST ? 'Parlyta ∞ prova' : 'Parlyta ∞ n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fg; c.font = '900 76px ' + disp; c.fillText(nm, W / 2, 620);
+      c.fillStyle = won ? cols.c : muted; c.font = '700 44px ' + body;
+      c.fillText(won ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto', W / 2, 678);
+      var D2 = 78, G = 16, bh = n * D2 + (n - 1) * G, y0 = 720 + (470 - bh) / 2, x0 = (W - (5 * D2 + 4 * G)) / 2;
+      state.rows.forEach(function (g, r) {
+        evaluate(g, SOL.word).forEach(function (e, q) {
+          c.fillStyle = cols[e]; c.beginPath(); c.arc(x0 + q * (D2 + G) + D2 / 2, y0 + r * (D2 + G) + D2 / 2, D2 / 2, 0, Math.PI * 2); c.fill();
+        });
+      });
+      var st = D.stats.streak || 0;
+      if (MODE === 'daily' && st > 0) {
+        c.font = '800 40px ' + body; var tx = 'Serie ' + st, tw = c.measureText(tx).width, fx = (W - (tw + 62)) / 2;
+        if (window.Path2D) { c.save(); c.translate(fx, 1196); c.scale(.56, .56); c.fillStyle = '#ff7a14'; c.fill(new Path2D('M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z')); c.restore(); }
+        c.fillStyle = fg; c.textAlign = 'left'; c.fillText(tx, fx + 62, 1238);
+      }
+      c.textAlign = 'center'; c.fillStyle = muted; c.font = '700 34px ' + body; c.fillText('parlyta.github.io', W / 2, 1302);
+      cv.toBlob(function (b) { cb(b); }, 'image/png');
+    }
+    var im = new Image(), done = false;
+    function go(ok) { if (done) return; done = true; draw(ok ? im : null); }
+    im.onload = function () { go(true); }; im.onerror = function () { go(false); };
+    im.src = 'img/' + (won ? 'victory' : 'defeat') + '.webp';
+    if (document.fonts && document.fonts.load) { /* i caratteri sono già caricati dalla pagina */ }
+  }
+  function saveBlob(blob, name) {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Immagine salvata', 2000);
+  }
+  function doCard() {
+    cardBlob(function (blob) {
+      if (!blob) return toast('Immagine non riuscita', 2000);
+      var name = 'parlyta-' + (MODE === 'inf' ? 'inf-' : '') + (TEST ? 'prova-' : '') + state.n + '.png', file = null;
+      try { file = new File([blob], name, { type: 'image/png' }); } catch (e) { }
+      if (file && isMobile() && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(function (err) { if (!err || err.name !== 'AbortError') saveBlob(blob, name); });
+        return;
+      }
+      saveBlob(blob, name);
+    });
+  }
+  /* ---------- esporta / importa i progressi (un file, nessun server) ---------- */
+  var NS = TEST ? 'prova' : 'v2';
+  function packProgress() {
+    var st = D.state, i = INF.stats;
+    return { app: 'parlyta', v: 1, ns: NS, saved: new Date().toISOString().slice(0, 10), hist: D.stats.hist,
+      today: { n: st.n, w: st.word, r: st.rows, s: st.status }, inf: { played: i.played, wins: i.wins, streak: i.streak, max: i.max, dist: i.dist } };
+  }
+  function doExport() {
+    var blob = new Blob([JSON.stringify(packProgress())], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'parlyta-' + (TEST ? 'prova-' : '') + 'progressi.json'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('File dei progressi salvato', 2400);
+  }
+  function rank(status, n) { return (status !== 'playing' ? 100 : 0) + n; }
+  function mergeProgress(d) {       // unisce senza cancellare: giorni in comune -> vince il risultato migliore
+    if (!d || typeof d !== 'object' || d.app !== 'parlyta' || d.v !== 1) throw new Error('formato');
+    if (d.ns !== NS) throw new Error('ns');
+    var h = D.stats.hist, src = d.hist && typeof d.hist === 'object' ? d.hist : {}, changed = 0;
+    Object.keys(src).forEach(function (k) {
+      var n = +k, v = +src[k];
+      if (n !== Math.floor(n) || Math.abs(n) > 100000 || v !== Math.floor(v) || v < 0 || v > TRIES) return;
+      var c = h[n];
+      if (c === undefined || (v > 0 && (c === 0 || v < c))) { h[n] = v; changed++; }
+    });
+    var ls = D.state, t = d.today;     // la partita di oggi: la prende solo se è la stessa parola ed è piu' avanti
+    if (t && t.n === ls.n && t.w === ls.word && Array.isArray(t.r) && t.r.length <= TRIES && t.r.every(function (g) { return typeof g === 'string' && /^[a-zàèìòù]{5}$/.test(g); }) &&
+        (t.s === 'playing' || (t.s === 'won' && t.r[t.r.length - 1] === ls.word) || (t.s === 'lost' && t.r.length === TRIES && t.r[TRIES - 1] !== ls.word)) &&
+        rank(t.s, t.r.length) > rank(ls.status, ls.rows.length)) {
+      ls.rows = t.r.slice(); ls.status = t.s;
+      if (t.s !== 'playing') { ls.counted = true; var rr = t.s === 'won' ? t.r.length : 0, c2 = h[ls.n]; if (c2 === undefined || (rr > 0 && (c2 === 0 || rr < c2))) { h[ls.n] = rr; changed++; } }
+      changed++;
+    }
+    recompute(D.stats);
+    var ri = d.inf;     // modalità infinita: tiene i contatori di chi ha giocato di piu'
+    if (ri && +ri.played > INF.stats.played && Array.isArray(ri.dist) && ri.dist.length === 6 && ri.dist.every(function (x) { return +x >= 0; })) {
+      INF.stats = { played: +ri.played | 0, wins: +ri.wins | 0, streak: +ri.streak | 0, max: +ri.max | 0, dist: ri.dist.map(function (x) { return +x | 0; }) }; changed++;
+    }
+    return changed;
+  }
+  function doImport(file) {
+    if (!file) return;
+    if (file.size > 300000) return toast('File non valido', 2600);
+    var fr = new FileReader();
+    fr.onerror = function () { toast('Lettura del file non riuscita', 2600); };
+    fr.onload = function () {
+      var d, n;
+      try { d = JSON.parse(String(fr.result)); } catch (e) { return toast('File non valido', 2600); }
+      try { n = mergeProgress(d); }
+      catch (e) { return toast(e && e.message === 'ns' ? (TEST ? 'Questo file viene dal gioco ufficiale, non dalla prova' : 'Questo file viene dalla prova, non dal gioco ufficiale') : 'File non valido', 3200); }
+      store(SK + 'stats', D.stats); store(SK + 'state', D.state); store(SK + 'inf', INF);
+      toast(n ? 'Progressi importati · serie ' + D.stats.streak : 'Già tutto aggiornato', 2400);
+      setTimeout(function () { location.reload(); }, 1300);
+    };
+    fr.readAsText(file);
+  }
+  window.__parlytaCard = cardBlob;
   window.__parlytaShareText = shareText;
+  window.__parlytaSay = say;
+
+  /* ---------- modalità: parola del giorno / infinita ---------- */
+  function resetBoard() {
+    for (var r = 0; r < TRIES; r++) {
+      paintRow(r, [], null);
+      rowEls[r].className = 'row';
+      Array.prototype.forEach.call(tilesOf(r), function (t) { t.classList.remove('wave', 'reveal', 'r-correct', 'r-present', 'r-absent', 'hold', 'cursor'); t.style.animationDelay = ''; });
+    }
+    keyState = {}; paintKeys(); cur = []; busy = false;
+  }
+  function restoreGame() {
+    state.rows.forEach(function (g, r) { var ev = evaluate(g, SOL.word); reveal(r, g, ev, null, true); noteKeys(g, ev); });
+    paintKeys();
+    if (state.status === 'won') setMascot('victory', true);
+    else if (state.status === 'lost') setMascot('defeat', true);
+    else if (state.rows.length) setMascot(mascotFor(evaluate(state.rows[state.rows.length - 1], SOL.word), TRIES - state.rows.length), true);
+    else setMascot('neutral', true);
+    updateHeat(); setTension(); markCursor(); updateOver();
+  }
+  function modeUI() {
+    var inf = MODE === 'inf', pr = $('proof');
+    document.documentElement.setAttribute('data-mode', MODE);
+    if (inf) { pr.hidden = false; pr.textContent = '∞ Modalità infinita · parola n°' + state.n + (TEST ? ' · prova' : ''); }
+    else { pr.textContent = 'Anteprima di prova: non conta per le statistiche'; pr.hidden = !TEST; }
+  }
+  function switchBoard() { hideBubble(); stopRain(); resetBoard(); restoreGame(); modeUI(); }
+  function enterInfinite(resume) {
+    if (LOCKED || busy) return;
+    hideAll();
+    if (MODE === 'daily') D = { state: state, stats: stats, sol: SOL };
+    if (!INF.state || (!resume && INF.state.status !== 'playing')) newInfWord();
+    MODE = 'inf'; state = INF.state; stats = INF.stats; SOL = { word: state.word };
+    store(SK + 'mode', { m: 'inf', n: N_TODAY });
+    switchBoard();
+    if (!resume) say(pick(Q.infinita), 2600);
+  }
+  function enterDaily() {
+    if (busy) return;
+    if (dateChanged) { store(SK + 'mode', null); location.reload(); return; }
+    hideAll();
+    MODE = 'daily'; state = D.state; stats = D.stats; SOL = D.sol;
+    store(SK + 'mode', { m: 'daily', n: N_TODAY });
+    switchBoard();
+    if (state.status !== 'playing') setTimeout(openStats, 250);
+  }
 
   /* ---------- avvio ---------- */
   function countdown() {
@@ -583,7 +1006,7 @@
       return;
     }
     var n = nowParts();
-    if (n[0] !== P[0] || n[1] !== P[1] || n[2] !== P[2]) { location.reload(); return; }
+    if (n[0] !== P[0] || n[1] !== P[1] || n[2] !== P[2]) { if (MODE === 'inf') { dateChanged = true; return; } location.reload(); return; }
     var now = new Date(), next = new Date(P[0], P[1], P[2] + 1, 0, 0, 0), s = Math.max(0, Math.floor((next - now) / 1000));
     var p = function (x) { return ('0' + x).slice(-2); };
     $('countdown').textContent = Math.floor(s / 3600) + 'h ' + p(Math.floor(s / 60) % 60) + 'min ' + p(s % 60) + 's';
@@ -595,15 +1018,15 @@
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi
-    state.rows.forEach(function (g, r) { var ev = evaluate(g, SOL.word); reveal(r, g, ev, null, true); noteKeys(g, ev); });
-    paintKeys();
-    if (state.status === 'won') setMascot('victory', true);
-    else if (state.status === 'lost') setMascot('defeat', true);
-    else if (state.rows.length) setMascot(mascotFor(evaluate(state.rows[state.rows.length - 1], SOL.word), TRIES - state.rows.length), true);
-    else setMascot('neutral', true);
+    restoreGame(); modeUI(); updateStreak(); if (!LOCKED) save();
     $('mascot').onclick = function () { this.blur(); mascotSays(); };
     setTimeout(function () { ['victory', 'happy', 'grimace', 'furious', 'defeat'].forEach(function (n) { new Image().src = 'img/' + n + '.webp'; }); }, 900);
-    if (state.status !== 'playing') { finish(state.status === 'won', state.rows.length - 1, true); setTimeout(openStats, 400); }
+    var sm = store(SK + 'mode'), resumeInf = false;
+    if (state.status !== 'playing') {
+      finish(state.status === 'won', state.rows.length - 1, true);
+      resumeInf = !LOCKED && sm && sm.m === 'inf' && sm.n === N_TODAY && INF.state;     // si era rimasti nella modalità infinita
+      if (resumeInf) enterInfinite(true); else setTimeout(openStats, 400);
+    }
     else if (!LOCKED && !store('parlyta:seen')) { store('parlyta:seen', 1); show('modal-help'); }
     updateOver();
 
@@ -617,17 +1040,42 @@
     Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) { b.onclick = function () { setSetting('anim', b.getAttribute('data-v')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) { b.onclick = function () { setSetting('palette', b.getAttribute('data-p')); }; });
     $('set-contrast').onchange = function () { setSetting('contrast', this.checked); };
+    $('set-marks').onchange = function () { setSetting('marks', this.checked); };
+    $('set-sound').onchange = function () { SND.unlock(); setSetting('sound', this.checked); if (this.checked) { SND.hold(false); SND.tile('c', 0); } };
+    ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { SND.unlock(); }, true); });
+    $('test-box').hidden = !TEST;
+    Array.prototype.forEach.call(document.querySelectorAll('.js-newtest'), function (b) {
+      b.hidden = !TEST;
+      b.onclick = function () {   // solo in anteprima: nuova parola di prova subito, senza aspettare mezzanotte
+        if (!TEST) return;
+        try { localStorage.setItem('parlyta-prova:off', String(TOFF + 1)); localStorage.removeItem('parlyta-prova:mode'); } catch (e) { }
+        location.reload();
+      };
+    });
     $('btn-share').onclick = doShare;
+    $('btn-card').onclick = doCard;
+    $('btn-export').onclick = doExport;
+    $('btn-import').onclick = function () { $('file-import').click(); };
+    $('file-import').onchange = function () { var f = this.files && this.files[0]; this.value = ''; doImport(f); };
+    $('btn-inf').onclick = function () { enterInfinite(false); };
+    $('btn-inf-over').onclick = function () { enterInfinite(false); };
+    $('btn-daily').onclick = enterDaily;
 
+    var tabbing = false;   // vero dopo un Tab: allora Invio/Spazio attivano il pulsante con il focus, invece di inviare la parola
+    document.addEventListener('mousedown', function () { tabbing = false; }, true);
+    document.addEventListener('touchstart', function () { tabbing = false; }, true);
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Tab') { tabbing = true; if (anyOpen()) trapTab(e); return; }
       if (e.key === 'Escape') return hideAll();
       if (anyOpen()) return;
+      var el = document.activeElement, onBtn = el && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName);
+      if (onBtn && tabbing && (e.key === 'Enter' || e.key === ' ')) return;      // tastiera: il pulsante scelto con Tab si attiva
       if (e.key === 'Enter') { e.preventDefault(); return press('Invio'); }
-      if (e.key === 'Backspace') { e.preventDefault(); return press('Canc'); }
+      if (e.key === 'Backspace') { e.preventDefault(); tabbing = false; return press('Canc'); }
       if (e.key.length === 1) {
         var k = normKey(e.key);
-        if (/^[a-zàèìòù]$/.test(k)) press(k);
+        if (/^[a-zàèìòù]$/.test(k)) { tabbing = false; if (onBtn && el.blur) el.blur(); press(k); }
       }
     });
     setInterval(countdown, 1000); countdown();

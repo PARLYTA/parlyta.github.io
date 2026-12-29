@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="img/neutral.webp">
-<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0')}catch(e){}</script>
+<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0')}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -29,11 +29,13 @@
     <div class="side right">
       <button class="icon" id="btn-stats" aria-label="Risultati e statistiche" title="Risultati e statistiche">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+        <span class="sflame" id="sflame" aria-hidden="true"><svg class="sf-svg" viewBox="0 0 64 80" aria-hidden="true" focusable="false"><defs><linearGradient id="sfg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--f-tip)"/><stop offset="1" style="stop-color:var(--f-base)"/></linearGradient></defs><path fill="url(#sfg2)" d="M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z"/><path class="sf-core" d="M32 40C35 48 42 52 42 62C42 70 37 76 32 76C27 76 22 70 22 62C22 54 29 50 32 40Z"/></svg><b id="sflame-n">0</b></span>
       </button>
       <button class="icon" id="btn-settings" aria-label="Impostazioni">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
       </button>
     </div>
+    <div id="streak" role="img" aria-label="Serie di vittorie"><svg class="sf-svg" viewBox="0 0 64 80" aria-hidden="true" focusable="false"><defs><linearGradient id="sfg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--f-tip)"/><stop offset="1" style="stop-color:var(--f-base)"/></linearGradient></defs><path fill="url(#sfg1)" d="M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z"/><path class="sf-core" d="M32 40C35 48 42 52 42 62C42 70 37 76 32 76C27 76 22 70 22 62C22 54 29 50 32 40Z"/></svg><span class="sf-txt"><b id="streak-n">0</b><small>di fila</small></span></div>
     <div class="bubble" id="bubble" role="status" aria-live="polite" hidden><svg class="bsvg" id="bsvg" aria-hidden="true" focusable="false"></svg><span id="btxt"></span></div>
   </header>
   <div id="proof" hidden>Anteprima di prova: non conta per le statistiche</div>
@@ -48,11 +50,15 @@
   <div id="keyboard" aria-label="Tastiera"></div>
   <div id="over" hidden>
     <button id="btn-result" class="primary">Vedi il risultato</button>
+    <button id="btn-inf-over" class="ghost" type="button">∞ Continua a giocare</button>
+    <button class="ghost js-newtest" type="button" hidden>↻ Nuova partita di prova</button>
   </div>
 </div>
 
 <div id="toasts" aria-live="polite"></div>
+<div id="sr" class="sr-only" role="status" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
+<div id="tension" aria-hidden="true"><i></i></div>
 
 <div class="modal" id="modal-help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="sheet">
@@ -78,20 +84,28 @@
   <div class="sheet">
     <button class="close" data-close aria-label="Chiudi">✕</button>
     <div id="end" hidden>
+      <div class="rays" aria-hidden="true"></div>
       <img class="mimg end-mascot" id="end-mascot" src="img/victory.webp" alt="" width="96" height="96" decoding="async" hidden>
       <p class="quip" id="end-quip"></p>
       <div id="end-kicker"></div>
       <div id="end-word"></div>
-      <p id="end-main"></p>
-      <ul id="end-more"></ul>
-      <p class="fine" id="end-src" hidden></p>
+      <div id="end-def">
+        <p id="end-main"></p>
+        <ul id="end-more"></ul>
+        <p class="fine" id="end-src" hidden></p>
+      </div>
       <div class="btns">
         <button id="btn-share" class="primary"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3" fill="currentColor"/><circle cx="6" cy="12" r="3" fill="currentColor"/><circle cx="18" cy="19" r="3" fill="currentColor"/><path d="M8.6 10.6 15.4 6.4M8.6 13.4 15.4 17.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>Condividi</button>
+        <button id="btn-card" class="ghost" type="button">Immagine</button>
+        <button id="btn-inf" class="ghost" type="button">∞ Continua a giocare</button>
+        <button id="btn-daily" class="ghost" type="button" hidden>Torna alla parola del giorno</button>
+        <button class="ghost js-newtest" type="button" hidden>↻ Nuova partita di prova</button>
       </div>
       <div id="end-streak"></div>
-      <div class="next"><span>Prossima parola</span><b id="countdown">--</b></div>
+      <div class="next" id="next-box"><span>Prossima parola del giorno</span><b id="countdown">--</b></div>
     </div>
     <h2 id="stats-title">Statistiche</h2>
+    <p class="testnote" id="stats-note" hidden>PROVA · queste statistiche non contano</p>
     <div id="stats-nums"></div>
     <h3>Distribuzione dei tentativi</h3>
     <div id="stats-dist"></div>
@@ -128,6 +142,20 @@
     </div>
     <p class="fine">Sistema segue le impostazioni del telefono o del computer (se hai disattivato le animazioni lì, qui non si vedono).</p>
     <label class="switch"><span>Alto contrasto<small>arancione e azzurro, come nel vecchio sito</small></span><input type="checkbox" id="set-contrast"></label>
+    <label class="switch"><span>Simboli sulle lettere<small>puntino = giusta, anello = altro posto, trattino = assente</small></span><input type="checkbox" id="set-marks"></label>
+    <label class="switch"><span>Suoni<small>spenti di default · effetti sintetizzati, nessun file</small></span><input type="checkbox" id="set-sound"></label>
+    <h3>Progressi</h3>
+    <div class="prow2">
+      <button id="btn-export" class="ghost" type="button">Esporta progressi</button>
+      <button id="btn-import" class="ghost" type="button">Importa progressi</button>
+    </div>
+    <input type="file" id="file-import" accept=".json,application/json" hidden>
+    <p class="fine">Per portare serie e statistiche su un altro dispositivo o browser: esporta qui, importa là. I progressi si uniscono: non si cancella niente.</p>
+    <div id="test-box" hidden>
+      <h3>Anteprima</h3>
+      <button class="ghost js-newtest" type="button">↻ Nuova partita di prova</button>
+      <p class="fine">Cambia la parola di prova senza aspettare mezzanotte. Le statistiche di prova restano separate da quelle ufficiali, che non esistono ancora.</p>
+    </div>
   </div>
 </div>
 
@@ -135,6 +163,7 @@
 <script src="data/valid.js"></script>
 <script src="data/themes.js"></script>
 <script src="data/battute.js"></script>
+<script src="sound.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
