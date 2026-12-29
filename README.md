@@ -16,7 +16,10 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 
 - Il peperoncino sostituisce il vecchio termometro: cambia faccia in base a quanto ci si avvicina (`img/*.webp`, 6 stati) e commenta con un fumetto. Toccandolo si ottiene una battuta (a volte un suggerimento... a modo suo).
 - Il logotipo è un SVG inline in `index.html`; icone e manifest in `img/` e `manifest.webmanifest`.
-- 8 stili (Tramonto è quello iniziale), ciascuno chiaro e scuro, più alto contrasto. Sfondi in `bg/` (versione stretta per i telefoni, `*-largo.svg` per gli schermi larghi), font Fraunces in `fonts/`.
+- 8 stili (Tramonto è quello iniziale), ciascuno chiaro e scuro, più alto contrasto. Font Fraunces in `fonts/`.
+- Sfondo: pattern a macchie vettoriale (`bg/macchie.svg`, tracciato dal disegno originale, che è anche in `bg/macchie-originale.svg`). È usato come maschera CSS riempita col gradiente del tema, quindi i colori sono quelli di ogni stile e resta nitido a qualsiasi risoluzione. L'intensità è `--deco-op` nei blocchi dei temi in `style.css`.
+- Tastiera: i quattro stati dei tasti (non usato, assente, giusto ma al posto sbagliato, corretto) hanno colori dedicati (`--k-*`, in fondo a `style.css`), calcolati per essere ben distinti in tutti i temi, chiaro/scuro e alto contrasto.
+- Schermi ad alta risoluzione: il peperoncino è a 512 px; il layout si ingrandisce da solo su monitor QHD/4K (variabile `--s`) e ha misure dedicate per i tablet.
 
 ## Come funziona la parola del giorno
 

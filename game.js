@@ -353,7 +353,8 @@
   /* contorno del fumetto: ovale irregolare (commenti) o scoppio a punte (insulti), con la codina verso il peperoncino */
   var BOOM = ['corta', 'inesistente', 'furioso', 'sconfitta'];
   function isBoom(text) { for (var i = 0; i < BOOM.length; i++) if (Q[BOOM[i]] && Q[BOOM[i]].indexOf(text) >= 0) return true; return false; }
-  function bubbleShape(w, h, text, boom) {
+  function tailDown() { return !!(window.matchMedia && matchMedia('(min-width: 1360px) and (min-height: 700px)').matches); }
+  function bubbleShape(w, h, text, boom, down) {
     var seed = 7, i; for (i = 0; i < text.length; i++) seed = (seed * 31 + text.charCodeAt(i)) % 99991;
     function rnd(k) { var x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
     var cx = w / 2, cy = h / 2, A = cx - 2 + (boom ? 2 : 0), B = cy - 2 + (boom ? 2 : 0), N = boom ? 2.3 : 2.5, M = 240, D = [], t, k;
@@ -366,9 +367,10 @@
       D.push([cx + A * wob * sg(c) * Math.pow(Math.abs(c), 2 / N), cy + B * wob * sg(sn) * Math.pow(Math.abs(sn), 2 / N)]);
     }
     // la codina parte dal lato sinistro, all'altezza della faccia del peperoncino
-    var ty = Math.max(14, Math.min(h - 14, 27)), by = Math.max(h * .36, Math.min(h * .5, ty)), gap = Math.min(8, h * .14), j0 = -1, j1 = -1;
+    var ty = Math.max(14, Math.min(h - 14, 27)), by = Math.max(h * .36, Math.min(h * .5, ty)), gap = Math.min(8, h * .14), j0 = -1, j1 = -1, bx = w * .36;
     ty = by - (by - ty) * .6;
-    for (k = 0; k < M; k++) if (D[k][0] < cx && Math.abs(D[k][1] - by) <= gap) { if (j0 < 0) j0 = k; j1 = k; }
+    if (down) { gap = Math.min(10, w * .05); for (k = 0; k < M; k++) if (D[k][1] > cy && Math.abs(D[k][0] - bx) <= gap) { if (j0 < 0) j0 = k; j1 = k; } }
+    else for (k = 0; k < M; k++) if (D[k][0] < cx && Math.abs(D[k][1] - by) <= gap) { if (j0 < 0) j0 = k; j1 = k; }
     var E = D.slice(j1 + 1).concat(D.slice(0, j0));
     // ricampiono a distanze uguali lungo il contorno
     var L = [0]; for (k = 1; k < E.length; k++) L.push(L[k - 1] + Math.hypot(E[k][0] - E[k - 1][0], E[k][1] - E[k - 1][1]));
@@ -383,7 +385,7 @@
       }
       R.push(p);
     }
-    var tip = [-15, ty + 5], f = function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }, a = R[0], z = R[R.length - 1], d2 = 'M' + f(a);
+    var tip = down ? [bx - 6, h + 20] : [-15, ty + 5], f = function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }, a = R[0], z = R[R.length - 1], d2 = 'M' + f(a);
     if (boom) {
       for (k = 1; k < R.length; k++) d2 += 'L' + f(R[k]);
       d2 += 'L' + f(tip) + 'Z';
@@ -392,12 +394,13 @@
         var p0 = R[Math.max(0, k - 1)], p1 = R[k], p2 = R[k + 1], p3 = R[Math.min(R.length - 1, k + 2)];
         d2 += 'C' + f([p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6]) + ' ' + f([p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6]) + ' ' + f(p2);
       }
-      d2 += 'Q' + f([z[0] - 7, z[1] + 3]) + ' ' + f(tip) + 'Q' + f([a[0] - 6, a[1] + 2]) + ' ' + f(a) + 'Z';
+      d2 += down ? 'Q' + f([z[0] - 2, z[1] + 8]) + ' ' + f(tip) + 'Q' + f([a[0] + 1, a[1] + 8]) + ' ' + f(a) + 'Z'
+        : 'Q' + f([z[0] - 7, z[1] + 3]) + ' ' + f(tip) + 'Q' + f([a[0] - 6, a[1] + 2]) + ' ' + f(a) + 'Z';
     }
     return { d: d2, rot: (rnd(7) - .5) * 3 };
   }
   function drawBubble(b, text, boom) {
-    var w = b.offsetWidth, h = b.offsetHeight, sh = bubbleShape(w, h, text, boom), sv = $('bsvg');
+    var w = b.offsetWidth, h = b.offsetHeight, sh = bubbleShape(w, h, text, boom, tailDown()), sv = $('bsvg');
     sv.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     sv.innerHTML = '<path class="bs" transform="translate(2.5 3.2)" d="' + sh.d + '"/><path class="bp" d="' + sh.d + '"/>';
     b.style.setProperty('--rot', sh.rot.toFixed(2) + 'deg');
