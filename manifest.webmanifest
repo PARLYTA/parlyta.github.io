@@ -1,0 +1,26 @@
+{
+ "name": "Parlyta",
+ "short_name": "Parlyta",
+ "description": "La parola italiana del giorno, in sei tentativi.",
+ "lang": "it",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#1b0c12",
+ "theme_color": "#1b0c12",
+ "icons": [
+  {
+   "src": "img/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "img/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
