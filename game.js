@@ -183,6 +183,8 @@
     h.setAttribute('data-palette', settings.palette || 'tramonto');
     h.setAttribute('data-contrast', settings.contrast ? '1' : '0');
     h.setAttribute('data-marks', settings.marks ? '1' : '0');
+    h.setAttribute('data-halo', settings.halo || 'auto');
+    Array.prototype.forEach.call(document.querySelectorAll('#seg-halo button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (settings.halo || 'auto'))); });
     h.setAttribute('data-anim', reduced() ? 'off' : 'on');
     Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === (settings.anim || 'on')));
@@ -317,6 +319,13 @@
   function setTension() {
     var left = TRIES - state.rows.length, lvl = state.status !== 'playing' ? 0 : left <= 1 ? 2 : left === 2 ? 1 : 0;
     document.documentElement.setAttribute('data-tension', String(lvl));
+    var near = 0;      // quante lettere giuste nell'ultimo tentativo: 4 = manca una sola lettera
+    if (state.status === 'playing' && state.rows.length) {
+      var nc = evaluate(state.rows[state.rows.length - 1], SOL.word).filter(function (e) { return e === 'c'; }).length;
+      near = nc >= LEN - 1 ? 2 : nc >= 3 ? 1 : 0;
+    }
+    var mood = lvl === 2 ? (near === 2 ? 'last' : 'panic') : near === 2 ? 'near' : near === 1 ? 'hot' : lvl === 1 ? 'warm' : 'none';
+    document.documentElement.setAttribute('data-mood', mood);
     SND.heart(lvl === 2); SND.fire(lvl >= 1);
   }
   /* scintille dalle tessere */
@@ -428,7 +437,8 @@
     setTimeout(function () { openStats(); }, won ? 2200 : 1800);
   }
   /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono come badge sul trofeo */
-  function streakTier(n) { return n >= 30 ? 5 : n >= 14 ? 4 : n >= 7 ? 3 : n >= 3 ? 2 : 1; }
+  var TIERS = [100, 50, 30, 21, 14, 10, 7, 5, 3, 1];      // giorni di fila per ciascun livello di colore (10 = il piu' alto)
+  function streakTier(n) { for (var i = 0; i < TIERS.length; i++) if (n >= TIERS[i]) return TIERS.length - i; return 1; }
   function updateStreak(bump) {
     var s = D.stats, n = s.streak || 0, alive = !LOCKED && n > 0 && s.lastWin >= N_TODAY - 1, risk = alive && s.lastWin < N_TODAY;
     ['streak', 'sflame'].forEach(function (id) {
@@ -436,7 +446,7 @@
       el.classList.toggle('on', alive); el.classList.toggle('risk', risk); el.setAttribute('data-tier', String(streakTier(n)));
       if (bump && alive) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     });
-    $('streak-n').textContent = String(n); $('sflame-n').textContent = n > 99 ? '99+' : String(n);
+    $('streak-n').textContent = String(n); $('streak').setAttribute('data-d', String(Math.min(3, String(n).length))); $('sflame-n').textContent = n > 99 ? '99+' : String(n);
     var msg = alive ? 'Serie: ' + n + (n === 1 ? ' giorno' : ' giorni') + ' di fila' + (risk ? '. Gioca oggi per non perderla' : '') : '';
     $('streak').setAttribute('aria-label', msg || 'Serie di vittorie'); $('streak').title = msg;
     $('btn-stats').setAttribute('aria-label', 'Risultati e statistiche' + (msg ? '. ' + msg : ''));
@@ -741,6 +751,8 @@
     $('end-streak').innerHTML = (MODE === 'inf' ? 'Serie infinita: ' : 'Serie giornaliera: ') + '<b>' + stats.streak + '</b>';
     $('next-box').hidden = MODE === 'inf';
     $('btn-inf').innerHTML = INF_SVG + (MODE === 'inf' ? ' Prossima parola' : ' Continua a giocare');
+    $('btn-share').hidden = $('btn-card').hidden = MODE === 'inf';        // l'infinita è solo per divertirsi: non si condivide
+    $('btn-inf').className = MODE === 'inf' ? 'primary' : 'ghost';
     showDefs();
   }
 
@@ -791,11 +803,13 @@
   }
 
   /* ---------- condivisione (formato identico a Par🇮🇹le) ---------- */
+  var PEPPER = '🌶️'; /* peperoncino al posto della Y nel nome condiviso */
   function shareText() {
     var dark = document.documentElement.getAttribute('data-theme') === 'dark', hc = !!settings.contrast;
     var sq = { c: hc ? '🟧' : '🟩', p: hc ? '🟦' : '🟨', a: dark ? '⬛' : '⬜' };
-    var name = MODE === 'inf' ? (TEST ? 'Parlyta ∞ prova' : 'Parlyta ∞ n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
-    var head = name + ' ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
+    var BR = 'PARL' + PEPPER + 'TA';
+    var name = TEST ? BR + ' prova' : BR + ' nº ' + state.n;   // la modalità infinita non si condivide
+    var head = name + ' • ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
     var grid = state.rows.map(function (g) { return evaluate(g, SOL.word).map(function (e) { return sq[e]; }).join(''); }).join('\n');
     return head + '\n\n' + grid;
   }
@@ -817,6 +831,7 @@
     return /android|iphone|ipad|ipod|mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
   }
   function doShare() {
+    if (MODE === 'inf') return;
     var text = shareText(), data = { text: text };
     // sul telefono: menu di condivisione del sistema (WhatsApp, Telegram, …); sul computer: copia negli appunti
     if (isMobile() && navigator.share && (!navigator.canShare || navigator.canShare(data))) {
@@ -854,7 +869,7 @@
       var lp = document.querySelector('h1.logo path'), lw = 600, ls = lw / 1050;
       if (lp && window.Path2D) { c.save(); c.translate((W - lw) / 2, 78); c.scale(ls, ls); c.fillStyle = fg; c.fill(new Path2D(lp.getAttribute('d')), 'evenodd'); c.restore(); }
       if (mimg) c.drawImage(mimg, (W - 330) / 2, 200, 330, 330);
-      var nm = MODE === 'inf' ? (TEST ? 'Parlyta infinita prova' : 'Parlyta infinita n°' + state.n) : (TEST ? 'Parlyta prova' : 'Parlyta n°' + state.n);
+      var nm = TEST ? 'Parlyta prova' : 'Parlyta nº ' + state.n;
       c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fg; c.font = '900 76px ' + disp; c.fillText(nm, W / 2, 620);
       c.fillStyle = won ? cols.c : muted; c.font = '700 44px ' + body;
       c.fillText(won ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto', W / 2, 678);
@@ -884,6 +899,7 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Immagine salvata', 2000);
   }
   function doCard() {
+    if (MODE === 'inf') return;
     cardBlob(function (blob) {
       if (!blob) return toast('Immagine non riuscita', 2000);
       var name = 'parlyta-' + (MODE === 'inf' ? 'inf-' : '') + (TEST ? 'prova-' : '') + state.n + '.png', file = null;
@@ -1046,6 +1062,7 @@
     document.querySelectorAll('.modal').forEach(function (m) { m.addEventListener('mousedown', function (e) { if (e.target === m) hideAll(); }); });
     Array.prototype.forEach.call(document.querySelectorAll('#seg-theme button'), function (b) { b.onclick = function () { setSetting('theme', b.getAttribute('data-v')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#seg-anim button'), function (b) { b.onclick = function () { setSetting('anim', b.getAttribute('data-v')); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('#seg-halo button'), function (b) { b.onclick = function () { setSetting('halo', b.getAttribute('data-v')); }; });
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) { b.onclick = function () { setSetting('palette', b.getAttribute('data-p')); }; });
     $('set-contrast').onchange = function () { setSetting('contrast', this.checked); };
     $('set-marks').onchange = function () { setSetting('marks', this.checked); };

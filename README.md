@@ -10,19 +10,21 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 - Ogni soluzione ha una definizione, mostrata a fine partita. Per le forme (plurali, femminili, voci verbali) la definizione dice di quale parola sono e che cosa significa quella parola. Le parole il cui significato non era verificabile non sono tra le soluzioni (restano accettate come tentativi).
 - Animazioni: nelle impostazioni si scelgono *Attive* (predefinito), *Sistema* (segue l'impostazione del dispositivo) o *Spente*.
 - Tastiera classica: Invio a sinistra e Canc a destra della riga `z x c v b n m`, sotto la riga con le lettere accentate.
-- La condivisione dei risultati usa lo stesso formato di Par🇮🇹le: `Parlyta n°N X/6` + griglia di emoji.
+- La condivisione dei risultati usa lo stesso formato di Par🇮🇹le: `PARL🌶️TA nº N • X/6` + riga vuota + griglia di emoji (il peperoncino sostituisce la Y).
 
 ## Modalità infinita
 
 Finita la parola del giorno compare «Continua a giocare» (con l'icona dell'infinito): parole a caso, una dopo l'altra, senza fine. **Senza aver finito la parola del giorno l'infinita non si apre.** Dalla barra in alto («← Parola del giorno») o dalle statistiche si torna sempre alla parola del giorno; la partita infinita resta salvata.
 - Ordine diverso per ogni dispositivo (seme casuale), mai in sequenza con la parola del giorno e senza le parole dei prossimi 400 giorni (non si anticipa nulla).
-- Statistiche e serie proprie («Statistiche ∞», «Serie infinita»), separate da quelle giornaliere. Condivisione: `Parlyta ∞ n°k X/6`.
+- Statistiche e serie proprie («Statistiche ∞», «Serie infinita»), separate da quelle giornaliere. Non si condivide: nell'infinita i tasti «Condividi» e «Immagine» non ci sono.
 - Si torna alla parola del giorno dalla schermata finale. Chiudendo e riaprendo la pagina si riprende da dove si era.
 
 ## Tensione di gioco
+L'**alone ai bordi dello schermo** (impostazione «Alone ai bordi»: Auto, Leggero, Intenso, Spento) cambia con la partita: caldo con 2 tentativi rimasti, più acceso con 3 lettere giuste, dorato e a colori del tema quando manca una sola lettera, rosso al panico dell'ultimo tentativo, rosso e oro all'ultima chance. Su telefono (Auto) è leggero e senza fascio rotante.
+
 
 - Accanto a ogni riga c'è un peperoncino-termometro che prende il colore del peperoncino della mascotte (blu = lontano, rosso = caldissimo).
-- Con 2 tentativi rimasti iniziano delle fiamme dal basso; all'ultimo tentativo i bordi ardono con un battito, la rivelazione delle lettere rallenta e l'ultima tessera trema prima di girarsi. Scintille sulle lettere giuste. Tutto si spegne con le animazioni spente.
+- All'ultimo tentativo l'alone ai bordi batte come un cuore, la rivelazione delle lettere rallenta e l'ultima tessera trema prima di girarsi. Scintille dalle tessere giuste.
 - Vittoria: pioggia di tutti i peperoncini colorati.
 
 ## Peperoncino e grafica
@@ -38,7 +40,7 @@ Finita la parola del giorno compare «Continua a giocare» (con l'icona dell'inf
 Sono **spenti di default**. Si attivano dall'interruttore "Suoni" nelle impostazioni. Sono sintetizzati nel browser (Web Audio): nessun file audio. Finché l'interruttore è spento non viene creato nemmeno il motore audio. Il file è `sound.js`.
 
 ## Serie, fiamma e immagine da condividere
-- La **fiamma della serie** cresce e cambia colore con i giorni di fila (1-2, 3-6, 7-13, 14-29, 30+). Su PC larghi sta accanto al logo; su telefono e tablet è un piccolo badge sul trofeo. Se ieri hai vinto e oggi non hai ancora giocato, è attenuata. Se salti un giorno sparisce.
+- La **fiamma della serie** ha 10 colori, dal giallo al viola (1, 3, 5, 7, 10, 14, 21, 30, 50 e 100 giorni di fila). Il numero sta dentro la fiamma; su PC larghi è accanto al logo, su telefono e tablet è un piccolo badge sul trofeo. Se ieri hai vinto e oggi non hai ancora giocato, è attenuata. Se salti un giorno sparisce.
 - Alle serie di 3, 7, 14, 30, 50 e 100 giorni compare un avviso.
 - Durante la rivelazione la **mascotte reagisce a ogni tessera**: salta se è giusta, tentenna se è in un altro posto, fa una smorfia se è assente.
 - In fondo alla partita, il pulsante **Immagine** crea una carta 1080×1350 (logo, esito, pallini colorati, serie). Non contiene le lettere, quindi non svela la parola. Su telefono si apre il menu di condivisione, su PC il file viene scaricato.
