@@ -58,7 +58,7 @@
 <div id="toasts" aria-live="polite"></div>
 <div id="sr" class="sr-only" role="status" aria-live="polite"></div>
 <canvas id="confetti" aria-hidden="true"></canvas>
-<div id="tension" aria-hidden="true"><i></i></div>
+<div id="tension" aria-hidden="true"><i></i><b></b></div>
 
 <div class="modal" id="modal-help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="sheet">
@@ -72,10 +72,11 @@
     <ul class="legend">
       <li><span class="dot correct"></span> lettera giusta al posto giusto</li>
       <li><span class="dot present"></span> lettera presente, ma in un altro posto</li>
+      <li><span class="dot half"></span> vocale giusta, ma con l'accento: prova à è ì ò ù</li>
       <li><span class="dot absent"></span> lettera assente</li>
     </ul>
     <h3>Accenti</h3>
-    <p>Le lettere accentate <b>à è ì ò ù</b> sono lettere a sé: <i>città</i> non è <i>citta</i>. Se usi la tastiera del computer, anche é í á ó ú valgono come è ì à ò ù. A fine partita la parola compare con l'accento giusto.</p>
+    <p>Le lettere accentate <b>à è ì ò ù</b> sono lettere a sé: <i>città</i> non è <i>citta</i>. Se provi una vocale senza accento dove la parola ce l'ha, la tessera diventa <b>metà e metà</b>: la vocale è quella, manca l'accento. Se usi la tastiera del computer, anche é í á ó ú valgono come è ì à ò ù. A fine partita la parola compare con l'accento giusto.</p>
     <p class="fine">Definizioni dal <a href="https://it.wiktionary.org/" target="_blank" rel="noopener">Wikizionario</a> (CC BY-SA 4.0), con alcune definizioni redazionali. Elenco delle parole: dizionario italiano di <a href="https://www.libreoffice.org/" target="_blank" rel="noopener">LibreOffice</a> (GPL 3), Wikizionario. <a href="LICENSE" target="_blank" rel="noopener">Licenza (GPL 3)</a>.</p>
   </div>
 </div>
@@ -107,9 +108,28 @@
     <h2 id="stats-title">Statistiche</h2>
     <button id="btn-daily-top" class="ghost" type="button" hidden>← Torna alla parola del giorno</button>
     <p class="testnote" id="stats-note" hidden>PROVA · queste statistiche non contano</p>
-    <div id="stats-nums"></div>
-    <h3>Distribuzione dei tentativi</h3>
-    <div id="stats-dist"></div>
+    <div class="tabs" id="trophy-tabs" role="tablist" aria-label="Sezioni del trofeo">
+      <button type="button" role="tab" id="tab-over" aria-controls="panel-over" aria-selected="true" data-tab="over">Panoramica</button>
+      <button type="button" role="tab" id="tab-stat" aria-controls="panel-stat" aria-selected="false" tabindex="-1" data-tab="stat">Statistiche</button>
+      <button type="button" role="tab" id="tab-med" aria-controls="panel-med" aria-selected="false" tabindex="-1" data-tab="med">Medaglie</button>
+    </div>
+    <div role="tabpanel" id="panel-over" aria-labelledby="tab-over">
+      <div id="lvl-card" hidden></div>
+      <div id="stats-nums"></div>
+      <h3>Distribuzione dei tentativi</h3>
+      <div id="stats-dist"></div>
+    </div>
+    <div role="tabpanel" id="panel-stat" aria-labelledby="tab-stat" hidden>
+      <div class="seg" id="seg-statmode" role="group" aria-label="Quali partite">
+        <button type="button" data-v="daily" aria-pressed="true">Parola del giorno</button>
+        <button type="button" data-v="inf" aria-pressed="false">Infinita</button>
+      </div>
+      <div id="adv-body"></div>
+    </div>
+    <div role="tabpanel" id="panel-med" aria-labelledby="tab-med" hidden>
+      <div id="med-sum"></div>
+      <div id="med-body"></div>
+    </div>
   </div>
 </div>
 
@@ -149,7 +169,7 @@
       <button type="button" data-v="full">Intenso</button>
       <button type="button" data-v="off">Spento</button>
     </div>
-    <p class="fine">Il bagliore ai bordi dello schermo sale con la tensione (ultimi tentativi) e cambia quando sei a una lettera dalla vittoria. Auto: intenso sul computer, leggero sul telefono.</p>
+    <p class="fine">Il bagliore ai bordi dello schermo cambia colore a ogni tentativo (bianco, azzurro, giallo, rosso, viola) e diventa sempre più intenso e veloce; accelera ancora quando hai 3-4 lettere giuste nell'ultima riga. Auto: intenso sul computer, leggero sul telefono.</p>
     <label class="switch"><span>Alto contrasto<small>arancione e azzurro, come nel vecchio sito</small></span><input type="checkbox" id="set-contrast"></label>
     <label class="switch"><span>Simboli sulle lettere<small>puntino = giusta, anello = altro posto, trattino = assente</small></span><input type="checkbox" id="set-marks"></label>
     <label class="switch"><span>Suoni<small>spenti di default · effetti sintetizzati, nessun file</small></span><input type="checkbox" id="set-sound"></label>
@@ -159,7 +179,7 @@
       <button id="btn-import" class="ghost" type="button">Importa progressi</button>
     </div>
     <input type="file" id="file-import" accept=".json,application/json" hidden>
-    <p class="fine">Per portare serie e statistiche su un altro dispositivo o browser: esporta qui, importa là. I progressi si uniscono: non si cancella niente.</p>
+    <p class="fine">Per portare progressi, livello e medaglie su un altro dispositivo o browser: esporta qui, importa là. Parola del giorno: per ogni giorno vince il risultato migliore (vittoria, poi meno tentativi), senza cancellare niente. Infinita: le partite si uniscono una per una, senza doppioni; i vecchi contatori (senza storico) non danno punti né medaglie e si tiene quello più alto. Medaglie: si tiene la data più vecchia. La partita infinita in corso non viene salvata.</p>
     <div id="test-box" hidden>
       <h3>Anteprima</h3>
       <button class="ghost js-newtest" type="button">↻ Nuova partita di prova</button>
@@ -172,7 +192,9 @@
 <script src="data/valid.js"></script>
 <script src="data/themes.js"></script>
 <script src="data/battute.js"></script>
+<script src="data/config.js"></script>
 <script src="sound.js"></script>
+<script src="progress.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

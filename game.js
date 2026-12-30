@@ -91,13 +91,27 @@
     var n = dayNumber(y, m, d), N = ANS.length;
     return { word: orderFor(Math.floor((n - 1) / N))[(((n - 1) % N) + N) % N] };
   }
+  /* il giorno di gioco cambia a mezzanotte del fuso ufficiale (config: Europe/Rome), ovunque sia il dispositivo */
+  var TZF = null;
+  try { var TZN = window.PARLYTA_CFG && window.PARLYTA_CFG.tz; if (TZN && window.Intl && Intl.DateTimeFormat) TZF = new Intl.DateTimeFormat('en-CA', { timeZone: TZN, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); } catch (e) { TZF = null; }
+  function zparts(ts) {        // [anno, mese 0-11, giorno, ore, minuti, secondi] nel fuso ufficiale
+    if (TZF) { var o = {}; TZF.formatToParts(new Date(ts)).forEach(function (q) { o[q.type] = q.value; }); return [+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second]; }
+    var d = new Date(ts); return [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
+  }
+  function zoneMidnight(y, m, d) {   // istante (ms) in cui, nel fuso ufficiale, comincia il giorno y-m-d
+    if (!TZF) return new Date(y, m, d).getTime();
+    var guess = Date.UTC(y, m, d), off = function (ts) { var q = zparts(ts); return Date.UTC(q[0], q[1], q[2], q[3], q[4], q[5]) - Math.floor(ts / 1000) * 1000; };
+    var t = guess - off(guess); return guess - off(t);
+  }
   // anteprima: ogni "nuova partita di prova" sposta la data indietro di un giorno (solo con ?anteprima prima del lancio)
   var TOFF = 0;
   try {
-    var rd = new Date();
-    if (/[?&]anteprima(&|=|$)/.test(location.search) && dayNumber(rd.getFullYear(), rd.getMonth(), rd.getDate()) < 1) TOFF = Math.max(0, parseInt(localStorage.getItem('parlyta-prova:off'), 10) || 0);
+    var rd = zparts(Date.now());
+    if (/[?&]anteprima(&|=|$)/.test(location.search) && dayNumber(rd[0], rd[1], rd[2]) < 1) TOFF = Math.max(0, parseInt(localStorage.getItem('parlyta-prova:off'), 10) || 0);
   } catch (e) { }
-  function nowParts() { var d = new Date(Date.now() - TOFF * 864e5); return [d.getFullYear(), d.getMonth(), d.getDate()]; }
+  function nowMinute() { var q = zparts(Date.now() - TOFF * 864e5); return q[3] * 60 + q[4]; }
+  function nowParts() { var q = zparts(Date.now() - TOFF * 864e5); return [q[0], q[1], q[2]]; }
+  function isoToday() { var q = zparts(Date.now() - TOFF * 864e5); return q[0] + '-' + ('0' + (q[1] + 1)).slice(-2) + '-' + ('0' + q[2]).slice(-2); }
 
   var P = nowParts();
   var N_TODAY = dayNumber(P[0], P[1], P[2]);
@@ -115,7 +129,24 @@
     for (i = 0; i < LEN; i++) { if (res[i] !== 'c' && left[g[i]] > 0) { res[i] = 'p'; left[g[i]]--; } }
     return res;
   }
-  var CLS = { c: 'correct', p: 'present', a: 'absent' };
+  var CLS = { c: 'correct', p: 'present', a: 'absent', x: 'half' };
+  /* accento: la vocale senza accento, provata dove la soluzione ha la stessa vocale accentata, e' "mezza giusta" (stato 'x',
+     solo nell'aspetto: per punteggio, tensione, medaglie e reazioni resta una lettera assente) */
+  var ACCM = { a: ['à'], e: ['è', 'é'], i: ['ì', 'í'], o: ['ò', 'ó'], u: ['ù', 'ú'] };
+  function accentView(ev, guess, word) {
+    if (!flag('accentHalf')) return ev;
+    var g = chars(guess), a = chars(word || SOL.word), left = {}, out = ev.slice(), i, k;
+    for (i = 0; i < LEN; i++) if (g[i] !== a[i]) left[a[i]] = (left[a[i]] || 0) + 1;
+    for (i = 0; i < LEN; i++) if (ev[i] === 'p') left[g[i]]--;
+    for (var pass = 0; pass < 2; pass++) for (i = 0; i < LEN; i++) {
+      var vs = ACCM[g[i]]; if (ev[i] !== 'a' || out[i] === 'x' || !vs) continue;
+      for (k = 0; k < vs.length; k++) {
+        if ((left[vs[k]] || 0) > 0 && (pass === 1 || a[i] === vs[k])) { out[i] = 'x'; left[vs[k]]--; break; }   // prima il posto giusto, poi gli altri
+      }
+    }
+    return out;
+  }
+  var baseState = function (e) { return e === 'x' ? 'p' : e; };
 
   /* ---------- stato ---------- */
   var settings = store('parlyta:settings') || {};
@@ -144,6 +175,82 @@
   var MODE = 'daily', dateChanged = false;
   var INF = store(SK + 'inf');
   if (!INF || !INF.seed) INF = { seed: (Math.random() * 4294967296) >>> 0, i: 0, k: 0, state: null, stats: { played: 0, wins: 0, streak: 0, max: 0, dist: [0, 0, 0, 0, 0, 0] } };
+  /* ---------- progressi: storico canonico, migrazione, XP, livelli, medaglie (logica in progress.js, configurazione in data/config.js) ---------- */
+  var PG = window.PARLYTA_PROG || null, XCFG = window.PARLYTA_CFG || { flags: {} };
+  function on(f) { return !!PG && !!(XCFG.flags && XCFG.flags[f]); }
+  function flag(f) { return !(XCFG.flags && XCFG.flags[f] === false); }        // interruttori attivi di default (si spengono con false)
+  function newId() {            // ID univoco di ogni partita infinita: ora in base 36 (ordina nel tempo) + casuale
+    var t = Date.now().toString(36); while (t.length < 8) t = '0' + t;
+    var r = ''; for (var i = 0; i < 6; i++) r += Math.floor(Math.random() * 36).toString(36);
+    return t + r;
+  }
+  var META = store(SK + 'meta');       // medaglie sbloccate (permanenti) e contatori degli obiettivi segreti
+  if (!META || typeof META !== 'object' || typeof META.medals !== 'object' || META.medals === null) META = { v: 2, medals: {}, counters: { mad: 0, idle: 0, wall: 0, quip: 0 } };
+  if (!META.counters || typeof META.counters !== 'object') META.counters = { mad: 0, idle: 0, wall: 0, quip: 0 };
+  /* migrazione non distruttiva: prima copia di sicurezza del testo originale, poi si AGGIUNGE soltanto (nessun campo vecchio viene tolto) */
+  function migrate() {
+    if (LOCKED) return;
+    var sc = store(SK + 'schema');
+    if (sc && sc >= 2) return;
+    try {
+      var raw = {}; ['state', 'stats', 'inf'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; });
+      if (Object.keys(raw).length && localStorage.getItem(SK + 'backup1') === null) localStorage.setItem(SK + 'backup1', JSON.stringify({ at: new Date().toISOString(), raw: raw }));
+    } catch (e) { }
+    if (!stats.g || typeof stats.g !== 'object') stats.g = {};          // griglie dei giorni conclusi (solo da ora in poi)
+    if (!stats.t || typeof stats.t !== 'object') stats.t = {};          // minuto del giorno in cui e' finita ogni partita (medaglie dell'ora)
+    if (!INF.games || typeof INF.games !== 'object') {
+      INF.games = {};
+      // le partite infinite vecchie esistono solo come contatori: restano a parte, senza inventare partite singole
+      INF.legacy = INF.stats && INF.stats.played > 0 ? { played: INF.stats.played, wins: INF.stats.wins, max: INF.stats.max || 0, dist: INF.stats.dist.slice() } : null;
+    }
+    if (INF.state && !INF.state.id) INF.state.id = newId();
+    store(SK + 'stats', stats); store(SK + 'inf', INF); store(SK + 'schema', 2);
+  }
+  function ensureShapes() {
+    if (!D.stats.g || typeof D.stats.g !== 'object') D.stats.g = {};      // sempre le statistiche della parola del giorno (stats puo' essere quella dell'infinita)
+    if (!D.stats.t || typeof D.stats.t !== 'object') D.stats.t = {};
+    if (!INF.games || typeof INF.games !== 'object') INF.games = {};
+    if (INF.legacy === undefined) INF.legacy = null;
+  }
+  function copyObj(o) { return JSON.parse(JSON.stringify(o || {})); }
+  function wordOfDay(n) { var dt = new Date(EPOCH + (n - 1) * 864e5); return solutionFor(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()).word; }
+  function ctxP() { return { epoch: EPOCH, wordOf: wordOfDay, evaluate: evaluate, today: N_TODAY, todayDone: D.state.status !== 'playing', ns: TEST ? 'prova' : 'v2' }; }
+  function buildH(deep) {       // storico canonico ricostruito dal salvataggio
+    var H = PG.emptyHistory(), hist = D.stats.hist || {}, gr = D.stats.g || {};
+    var tm = D.stats.t || {};
+    Object.keys(hist).forEach(function (n) { H.daily[n] = { k: hist[n], r: Array.isArray(gr[n]) ? gr[n] : null }; if (typeof tm[n] === 'number') H.daily[n].t = tm[n]; });
+    H.inf = deep ? copyObj(INF.games) : (INF.games || {});
+    H.infLegacy = INF.legacy ? copyObj(INF.legacy) : null;
+    H.medals = deep ? copyObj(META.medals) : META.medals;
+    H.counters = deep ? copyObj(META.counters) : META.counters;
+    return H;
+  }
+  function refreshInf() {       // statistiche infinita = storico delle partite + contatori vecchi (in place: `stats` puo' essere INF.stats)
+    var s = PG.infStats(buildH());
+    Object.keys(s).forEach(function (k) { INF.stats[k] = s[k]; });
+  }
+  function evalMedals() {       // rivaluta e sblocca (una sola volta); restituisce gli ID nuovi
+    if (!on('medals')) return [];
+    var ms = PG.medalStatus(buildH(), ctxP()), d = isoToday();
+    ms.newly.forEach(function (id) { META.medals[id] = d; });
+    if (ms.newly.length) store(SK + 'meta', META);
+    return ms.newly;
+  }
+  function xpNow() { return on('xp') ? PG.xpOf(buildH()).xp : 0; }
+  function medalLines(ids) {     // righe dell'avviso per le medaglie appena sbloccate (al massimo due nomi, poi "altre N")
+    var L = [], m;
+    ids.slice(0, 2).forEach(function (id) { m = medalById(id); if (m) L.push('Medaglia sbloccata: ' + m.icon + ' ' + m.name); });
+    if (ids.length > 2) L.push('… e altre ' + (ids.length - 2) + ' medaglie');
+    return L;
+  }
+  function bumpCounter(key) {    // contatori delle reazioni del peperoncino (obiettivi segreti): conta, salva, sblocca
+    if (!on('medals') || !PG) return;
+    META.counters[key] = (META.counters[key] || 0) + 1; store(SK + 'meta', META);
+    var ids = evalMedals(); if (ids.length) setTimeout(function () { SND.chime(); toastLines(medalLines(ids), 3200); }, 600);
+  }
+  window.__parlytaBump = function (k) { bumpCounter(k); };
+  function medalById(id) { for (var i = 0; i < PG.MEDALS.length; i++) if (PG.MEDALS[i].id === id) return PG.MEDALS[i]; return null; }
+
   var infOrder = null;
   function infList() {
     if (infOrder) return infOrder;
@@ -161,7 +268,7 @@
     if (INF.state) INF.i++;
     var guard = 0; while (skip[order[INF.i % order.length]] && guard++ < order.length) INF.i++;
     INF.k = (INF.k || 0) + 1;
-    INF.state = { n: INF.k, word: order[INF.i % order.length], rows: [], status: 'playing', counted: false };
+    INF.state = { n: INF.k, word: order[INF.i % order.length], rows: [], status: 'playing', counted: false, id: newId() };
     store(SK + 'inf', INF);
   }
 
@@ -176,6 +283,42 @@
     var t = settings.theme || 'auto';
     if (t === 'auto') return (mq && mq.matches) ? 'dark' : 'light';
     return t;
+  }
+  /* ombra delle lettere sulle tessere: chiara se la lettera e' scura (rilievo), scura se la lettera e' chiara */
+  function inkShadows() {
+    var h = document.documentElement, p = document.createElement('i');
+    p.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:0';
+    document.body.appendChild(p);
+    var DARK = '0 1px 0 rgb(0 0 0 / .26), 0 2px 5px rgb(0 0 0 / .24)', LIGHT = '0 1px 0 rgb(255 255 255 / .42), 0 -1px 0 rgb(0 0 0 / .08)';
+    var KDARK = '0 1px 0 rgb(255 255 255 / .22)', KLIGHT = '0 1px 1px rgb(0 0 0 / .3)';   // tasti: testo scuro = rilievo chiaro sotto; testo chiaro = ombra sotto
+    function lin(v) { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }
+    [['correct', '--on-correct'], ['present', '--on-present'], ['absent', '--on-absent'], ['base', '--fg'], ['lk-correct', '--k-correct-fg'], ['lk-present', '--k-present-fg'], ['lk-base', '--k-unused-fg']].forEach(function (x) {
+      p.style.color = 'var(' + x[1] + ')';
+      var c = (getComputedStyle(p).color.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+      var L = .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
+      h.style.setProperty(x[0].indexOf('lk-') === 0 ? '--' + x[0] : '--ls-' + x[0], L > .4 ? (x[0].indexOf('lk-') === 0 ? KDARK : DARK) : (x[0].indexOf('lk-') === 0 ? KLIGHT : LIGHT));
+      var hk = { correct: '--hk-c', present: '--hk-p', 'lk-correct': '--hk-kc', 'lk-present': '--hk-kp' }[x[0]]; if (hk) h.style.setProperty(hk, L > .4 ? '.3' : '1');   // inchiostro chiaro: meno luce sopra
+    });
+    /* tessera e tasto "mezzi colori": l'inchiostro e' quello che resta piu' leggibile su tutte e due le meta' */
+    function rgbOf(css) { p.style.color = css; return (getComputedStyle(p).color.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number); }
+    function lumOf(c) { return .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]); }
+    function crOf(a, b) { var x = lumOf(a), y = lumOf(b); if (x < y) { var t = x; x = y; y = t; } return (x + .05) / (y + .05); }
+    function mixC(c, t, k) { return c.map(function (v, i) { return v + (t[i] - v) * k; }); }
+    function pickInk(f1, f2, cands) {      // contrasto peggiore su entrambe le meta', anche con la luce e l'ombra della sfumatura
+      var A = rgbOf(f1), B = rgbOf(f2), fills = [A, B, mixC(A, [255, 255, 255], .14), mixC(B, [255, 255, 255], .14), mixC(A, [0, 0, 0], .12), mixC(B, [0, 0, 0], .12)], best = null, bs = -1;
+      cands.forEach(function (cd) { var c = rgbOf(cd), m = Math.min.apply(null, fills.map(function (f) { return crOf(c, f); })); if (m > bs) { bs = m; best = cd; } });
+      return { ink: best, score: bs };
+    }
+    [['half', 'var(--correct-bg, var(--correct))', 'var(--present-bg, var(--present))', ['var(--on-correct)', 'var(--on-present)', '#10101a', '#ffffff'], '--on-half', '--ls-half', '--hk-h', DARK, LIGHT],
+     ['khalf', 'var(--k-correct, var(--correct-bg, var(--correct)))', 'var(--k-present, var(--present-bg, var(--present)))', ['var(--k-correct-fg, var(--on-correct))', 'var(--k-present-fg, var(--on-present))', '#10101a', '#ffffff'], '--k-half-fg', '--lk-half', '--hk-kh', KDARK, KLIGHT]
+    ].forEach(function (x) {
+      var pk = pickInk(x[1], x[2], x[3]), L = lumOf(rgbOf(pk.ink));
+      h.style.setProperty(x[4], pk.ink); h.style.setProperty(x[5], L > .4 ? x[7] : x[8]); h.style.setProperty(x[6], L > .4 ? '.3' : '1');
+      if (x[0] === 'half') {       // se nessun inchiostro basta su tutte e due le meta', la lettera prende un contorno sottile del tono opposto
+        h.style.setProperty('--half-sw', pk.score < 4 ? '2.4px' : '0px'); h.style.setProperty('--half-sc', L > .4 ? 'rgb(0 0 0 / .5)' : 'rgb(255 255 255 / .6)');
+      }
+    });
+    p.remove();
   }
   function applySettings() {
     var th = resolvedTheme(), h = document.documentElement;
@@ -196,6 +339,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-p') === (settings.palette || 'tramonto')));
     });
+    inkShadows();
     $('set-contrast').checked = !!settings.contrast;
     $('set-marks').checked = !!settings.marks;
     $('set-sound').checked = !!settings.sound;
@@ -203,10 +347,23 @@
   }
   function setSetting(k, v) { settings[k] = v; store('parlyta:settings', settings); applySettings(); }
 
+  function toastLines(lines, ms) {      // un solo avviso coordinato (serie, livello...) senza clic obbligatori
+    var t = document.createElement('div'); t.className = 'toast rich';
+    lines.forEach(function (l) { var d = document.createElement('div'); d.textContent = l; t.appendChild(d); });
+    $('toasts').insertBefore(t, $('toasts').firstChild);
+    setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 300); }, ms || 2800);
+  }
   function toast(msg, ms) {
     var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     $('toasts').insertBefore(t, $('toasts').firstChild);
     setTimeout(function () { t.classList.add('out'); setTimeout(function () { t.remove(); }, 300); }, ms || 1600);
+  }
+
+  /* la prima volta che compare una tessera "mezza giusta" (vocale senza accento) spieghiamo cosa significa, una volta sola */
+  function accentTip(ev) {
+    if (ev.indexOf('x') < 0) return;
+    var seen = false; try { seen = !!localStorage.getItem('parlyta:accent-tip'); localStorage.setItem('parlyta:accent-tip', '1'); } catch (e) { }
+    if (!seen) toast("Metà e metà: la vocale è giusta, ma con l'accento (à è ì ò ù)", 4200);
   }
 
   /* ---------- griglia e tastiera ---------- */
@@ -215,7 +372,7 @@
     for (var r = 0; r < TRIES; r++) {
       var row = document.createElement('div'); row.className = 'row';
       row.setAttribute('role', 'row');
-      for (var c = 0; c < LEN; c++) { var t = document.createElement('div'); t.className = 'tile'; t.setAttribute('role', 'gridcell'); row.appendChild(t); }
+      for (var c = 0; c < LEN; c++) { var t = document.createElement('div'); t.className = 'tile'; t.setAttribute('role', 'gridcell'); setTileLabel(t, r, c, '', null); row.appendChild(t); }
       var hm = document.createElement('img'); hm.className = 'heat future'; hm.alt = ''; hm.src = 'img/neutral.webp'; hm.width = 24; hm.height = 24; hm.draggable = false; hm.setAttribute('aria-hidden', 'true');
       row.appendChild(hm); heatEls.push(hm);
       g.appendChild(row); rowEls.push(row);
@@ -240,7 +397,7 @@
     });
   }
   function tilesOf(r) { return rowEls[r].querySelectorAll('.tile'); }
-  var SRTXT = { c: 'giusta, al posto giusto', p: 'presente, ma in un altro posto', a: 'assente' };
+  var SRTXT = { c: 'giusta, al posto giusto', p: 'presente, ma in un altro posto', a: 'assente', x: "vocale giusta, ma con l'accento" };
   function setTileLabel(t, r, i, letter, ev) {
     t.setAttribute('aria-label', 'Tentativo ' + (r + 1) + ', lettera ' + (i + 1) + ': ' + (letter ? letter.toUpperCase() + (ev ? ', ' + SRTXT[ev] : '') : 'vuota'));
   }
@@ -258,12 +415,12 @@
   }
   function paintKeys() {
     Object.keys(keyEls).forEach(function (k) {
-      keyEls[k].classList.remove('correct', 'present', 'absent');
+      keyEls[k].classList.remove('correct', 'present', 'absent', 'half');
       if (keyState[k]) keyEls[k].classList.add(CLS[keyState[k]]);
       keyEls[k].setAttribute('aria-label', k.toUpperCase() + (keyState[k] ? ', ' + SRTXT[keyState[k]] : ''));
     });
   }
-  var RANK = { a: 1, p: 2, c: 3 };
+  var RANK = { a: 1, x: 1.5, p: 2, c: 3 };
   function noteKeys(guess, ev) {
     chars(guess).forEach(function (ch, i) { if (!keyState[ch] || RANK[ev[i]] > RANK[keyState[ch]]) keyState[ch] = ev[i]; });
   }
@@ -315,17 +472,23 @@
       else setHeat(el, 'neutral', 'future');
     }
   }
-  /* tensione: con 2 tentativi rimasti iniziano le fiamme, all'ultimo i bordi ardono */
+  /* tensione: alone ai bordi con una fase per tentativo; suoni di battito/crepitio negli ultimi due */
   function setTension() {
-    var left = TRIES - state.rows.length, lvl = state.status !== 'playing' ? 0 : left <= 1 ? 2 : left === 2 ? 1 : 0;
-    document.documentElement.setAttribute('data-tension', String(lvl));
-    var near = 0;      // quante lettere giuste nell'ultimo tentativo: 4 = manca una sola lettera
-    if (state.status === 'playing' && state.rows.length) {
+    var left = TRIES - state.rows.length, playing = state.status === 'playing' && !LOCKED, lvl = !playing ? 0 : left <= 1 ? 2 : left === 2 ? 1 : 0;
+    var h = document.documentElement;
+    h.setAttribute('data-tension', String(lvl));
+    var heat = 0;      // lettere giuste nell'ultimo tentativo: 3 = acceso, 4 = manca una sola lettera
+    if (playing && state.rows.length) {
       var nc = evaluate(state.rows[state.rows.length - 1], SOL.word).filter(function (e) { return e === 'c'; }).length;
-      near = nc >= LEN - 1 ? 2 : nc >= 3 ? 1 : 0;
+      heat = nc >= LEN - 1 ? 2 : nc >= 3 ? 1 : 0;
     }
-    var mood = lvl === 2 ? (near === 2 ? 'last' : 'panic') : near === 2 ? 'near' : near === 1 ? 'hot' : lvl === 1 ? 'warm' : 'none';
-    document.documentElement.setAttribute('data-mood', mood);
+    // fase dell'alone = numero del tentativo in corso (1..6); fuori partita nessun alone
+    var phase = playing ? Math.min(TRIES, state.rows.length + 1) : 0, prev = h.getAttribute('data-phase');
+    if (phase) h.setAttribute('data-phase', String(phase)); else h.removeAttribute('data-phase');
+    h.setAttribute('data-heat', String(heat));
+    if (phase && prev && prev !== String(phase) && !reduced()) {   // nuova fase: lampo breve
+      var t = document.getElementById('tension'); if (t) { t.classList.remove('pf'); void t.offsetWidth; t.classList.add('pf'); }
+    }
     SND.heart(lvl === 2); SND.fire(lvl >= 1);
   }
   /* scintille dalle tessere */
@@ -359,11 +522,12 @@
     var r = state.rows.length, guess = cur.join('');
     if (cur.length < LEN) { nope(r); return say(line(Q.corta, 'corta') || 'Lettere insufficienti'); }
     if (!VALID[guess]) { nope(r); return say(line(Q.inesistente, 'inesistente') || 'Parola non presente nel dizionario'); }
-    var ev = evaluate(guess, SOL.word);
+    var ev = evaluate(guess, SOL.word), evV = accentView(ev, guess);
     state.rows.push(guess); cur = []; save(); markCursor();
-    reveal(r, guess, ev, function () {
-      noteKeys(guess, ev); paintKeys();
-      say_sr('Tentativo ' + (r + 1) + ': ' + chars(guess).map(function (ch, q) { return ch.toUpperCase() + ' ' + SRTXT[ev[q]]; }).join('; ') + '.');
+    reveal(r, guess, evV, function () {
+      noteKeys(guess, evV); paintKeys();
+      say_sr('Tentativo ' + (r + 1) + ': ' + chars(guess).map(function (ch, q) { return ch.toUpperCase() + ' ' + SRTXT[evV[q]]; }).join('; ') + '.');
+      accentTip(evV);
       var won = guess === SOL.word;
       if (!won && ev.filter(function (e) { return e === 'c'; }).length === LEN - 1) SND.near();
       setMascot(mascotFor(ev, TRIES - state.rows.length));
@@ -373,6 +537,7 @@
       var mid = mascotId;
       if (state.status === 'won') say(line(QM[winKey(state.rows.length)], 'vittoria'), 2200);
       else if (state.status === 'lost') say(line(Q.sconfitta, 'sconfitta'), 1800);
+      else if (eggWordQuip(guess) || eggWallMaybe()) { }     // easter egg: battuta sulla parola giocata, o (rarissima) la quarta parete
       else if (TRIES - state.rows.length === 1 && Math.random() < .65) say(line(Q.ultima, 'ultima'), 3400);   // dopo il quinto tentativo: "ultima chance" al posto della reazione (65%)
       else say(reactionLine(ev, mid), 2800);
       if (state.status !== 'playing') finish(won, r);
@@ -394,16 +559,17 @@
     busy = true;
     for (var i = 0; i < LEN; i++) (function (i) {
       if (tense && i === LEN - 1) setTimeout(function () { tiles[i].classList.add('hold'); buzz([28, 70, 28]); }, OFF[i] - 430);   // l'ultima tessera trema prima di girarsi
-      setTimeout(function () { tiles[i].classList.remove('hold'); tiles[i].classList.add('reveal', 'r-' + CLS[ev[i]]); }, OFF[i]);   // inizia il giro
+      setTimeout(function () { tiles[i].classList.remove('hold'); tiles[i].classList.add('reveal', 'r-' + CLS[baseState(ev[i])]); }, OFF[i]);   // inizia il giro
       setTimeout(function () {                                                                                                      // a meta' giro cambia colore
-        tiles[i].setAttribute('data-s', CLS[ev[i]]); setTileLabel(tiles[i], r, i, L[i], ev[i]); SND.tile(ev[i], i); tickMascot(ev[i]);
+        tiles[i].setAttribute('data-s', CLS[ev[i]]); setTileLabel(tiles[i], r, i, L[i], ev[i]); SND.tile(baseState(ev[i]), i); tickMascot(baseState(ev[i]));
         if (ev[i] === 'c') { fxBurst(tiles[i], cssVar('--correct-bg', '') || cssVar('--correct', '#ff3d6e'), 8, 1); buzz(12); }
         else if (ev[i] === 'p') fxBurst(tiles[i], cssVar('--present-bg', '') || cssVar('--present', '#fbbf24'), 3, .7);
+        else if (ev[i] === 'x') fxBurst(tiles[i], cssVar('--present-bg', '') || cssVar('--present', '#fbbf24'), 4, .8);
       }, OFF[i] + MID);
     })(i);
     setTimeout(function () {
       busy = false;
-      for (var j = 0; j < LEN; j++) tiles[j].classList.remove('reveal', 'r-correct', 'r-present', 'r-absent', 'hold');
+      for (var j = 0; j < LEN; j++) tiles[j].classList.remove('reveal', 'r-correct', 'r-present', 'r-absent', 'r-half', 'hold');
       done && done();
     }, OFF[LEN - 1] + END);
   }
@@ -411,20 +577,36 @@
   /* ---------- fine partita ---------- */
   var MILES = [3, 7, 14, 30, 50, 100];
   function finish(won, r, quiet) {
-    var newDay = 0;
+    var newDay = 0, news = { level: null, medals: [] };
     if (!state.counted) {
+      var lv0 = on('xp') ? PG.levelOf(xpNow()) : null;
       state.counted = true;
-      if (MODE === 'daily') { stats.hist[state.n] = won ? state.rows.length : 0; recompute(stats); }
-      else {     // infinita: contatori semplici, separati
+      if (MODE === 'daily') {
+        stats.hist[state.n] = won ? state.rows.length : 0;
+        if (PG) { ensureShapes(); stats.g[state.n] = state.rows.slice(); stats.t[state.n] = nowMinute(); }          // griglia, risultato e ora di fine dello stesso giorno restano insieme
+        recompute(stats);
+      }
+      else if (PG) {     // infinita: ogni partita ha un ID e resta nello storico; le statistiche si ricavano da li'
+        ensureShapes(); if (!state.id) state.id = newId();
+        INF.games[state.id] = { id: state.id, d: isoToday(), w: state.word, r: state.rows.slice(), k: won ? state.rows.length : 0, t: nowMinute() };
+        refreshInf();
+      }
+      else {
         stats.played++;
         if (won) { stats.wins++; stats.dist[state.rows.length - 1]++; stats.streak = (stats.streak || 0) + 1; if (stats.streak > stats.max) stats.max = stats.streak; }
         else stats.streak = 0;
       }
+      if (lv0) { var lv1 = PG.levelOf(xpNow()); if (lv1.index > lv0.index || lv1.stars > lv0.stars) news.level = lv1; }
+      news.medals = evalMedals();
       if (won && MODE === 'daily' && !quiet) newDay = stats.streak;
     }
     updateOver(); updateStreak(newDay > 0);
     if (quiet) return;
-    if (newDay > 0 && MILES.indexOf(newDay) >= 0) setTimeout(function () { SND.chime(); toast('Serie di ' + newDay + ' giorni di fila!', 2800); }, 3400);
+    var lines = [];                       // una sola celebrazione coordinata: serie, nuovo livello, medaglie
+    if (newDay > 0 && MILES.indexOf(newDay) >= 0) lines.push('Serie di ' + newDay + ' giorni di fila!');
+    if (news.level) lines.push('Nuovo livello di piccantezza: ' + news.level.name + (news.level.stars ? ' ★' + news.level.stars : ''));
+    medalLines(news.medals).forEach(function (l) { lines.push(l); });
+    if (lines.length) setTimeout(function () { SND.chime(); toastLines(lines, 2800 + 700 * (lines.length - 1)); }, 3400);
     if (won) {
       SND.win();
       var tiles = tilesOf(r);
@@ -520,12 +702,13 @@
   /* durante la rivelazione la mascotte reagisce a ogni tessera: giusta = salto, altro posto = tentenna, assente = smorfia */
   function tickMascot(e) {
     if (reduced()) return;
-    var img = $('mascot-img'), id = e === 'c' ? 'happy' : e === 'p' ? 'neutral' : 'grimace';
+    var img = $('mascot-img'), id = e === 'c' ? 'happy' : e === 'p' ? 'neutral' : 'grimace'; mascotTok++;
     img.setAttribute('data-m', id); img.src = 'img/' + id + '.webp';
     img.className = 'mimg'; void img.offsetWidth; img.classList.add('tk-' + e);
   }
+  var mascotTok = 0;     // cambia a ogni cambio di faccia: i ripristini programmati con timer non sovrascrivono una faccia piu' recente
   function setMascot(id, quiet) {
-    var img = $('mascot-img'); mascotId = id;
+    var img = $('mascot-img'); mascotId = id; mascotTok++;
     img.setAttribute('data-m', id); img.src = 'img/' + id + '.webp';
     $('mascot').setAttribute('aria-label', 'Peperoncino: ' + MASCOT[id].label);
     playMascot(img, id, quiet);
@@ -547,7 +730,7 @@
   }
   function hideBubble() { clearTimeout(bubbleT); var b = $('bubble'); if (b) b.hidden = true; document.querySelector('header').classList.remove('talk'); }
   /* contorno del fumetto: ovale irregolare (commenti) o scoppio a punte (insulti), con la codina verso il peperoncino */
-  var BOOM = ['corta', 'inesistente', 'zero', 'furioso', 'sconfitta'], BOOMSET = {};
+  var BOOM = ['corta', 'inesistente', 'zero', 'furioso', 'sconfitta', 'eggClick'], BOOMSET = {};
   BOOM.forEach(function (k) { (Q[k] || []).concat((Q.rare && Q.rare[k]) || []).forEach(function (t) { BOOMSET[t] = 1; }); });
   function isBoom(text) { return !!BOOMSET[text]; }
   function tailDown() { return !!(window.matchMedia && matchMedia('(min-width: 1360px) and (min-height: 700px)').matches); }
@@ -643,6 +826,90 @@
     // toccandolo: spesso risponde il troll, altrimenti commenta l'ultima situazione
     say(Math.random() < .45 ? line(Q.troll, 'troll') : moodLine(), 3200);
   }
+
+  /* ---------- easter egg del peperoncino (interruttore flags.eggs, parametri in config.eggs) ----------
+     1) tanti clic ravvicinati lo fanno arrabbiare; 2) dopo qualche minuto senza toccare nulla si addormenta e si sveglia al primo tasto o tocco;
+     3) di notte commenta (una volta a sessione); 4) alcune parole giocate hanno una battuta (mai la soluzione, mai indizi); 5) rarissima animazione "quarta parete".
+     Nessuna finestra, nessun focus rubato, tutti i timer annullabili, animazioni solo se concesse, suoni solo se attivi. */
+  var ECFG = XCFG.eggs || {};
+  var EGGS = { clicks: [], last: -1e9, sleeping: false, idleT: null, night: false, wallBusy: false, hiddenAt: 0 };
+  function eggOn() { return on('eggs') && !LOCKED; }
+  function eggClickCheck() {
+    if (!eggOn()) return false;
+    var now = Date.now(), c = EGGS.clicks, win = ECFG.clickWindowMs || 8000;
+    c.push(now); while (c.length && now - c[0] > win) c.shift();
+    if (c.length >= (ECFG.clicks || 10) && now - EGGS.last >= (ECFG.cooldownMs || 60000)) { EGGS.last = now; c.length = 0; eggAnnoyed(); return true; }
+    return false;
+  }
+  function eggAnnoyed() {
+    var prev = mascotId; setMascot('furious'); var tok = mascotTok;
+    say(line(Q.eggClick, 'eggClick'), 3400); bumpCounter('mad');
+    setTimeout(function () { if (mascotTok === tok && state.status === 'playing') setMascot(prev, true); }, 2800);
+  }
+  function eggArmIdle(ms) {
+    clearTimeout(EGGS.idleT); EGGS.idleT = null;
+    if (!eggOn()) return;
+    EGGS.idleT = setTimeout(eggIdleFire, ms || ECFG.idleMs || 180000);
+  }
+  function eggIdleFire() {
+    EGGS.idleT = null;
+    if (state.status !== 'playing' || EGGS.sleeping) return;                      // a partita finita non serve: il prossimo tocco riarma il timer
+    if (document.hidden || anyOpen() || busy) return eggArmIdle(30000);          // scheda in background, finestra aperta o rivelazione in corso: riprova piu' tardi
+    EGGS.sleeping = true; mascotTok++;
+    $('mascot-img').className = 'mimg' + (reduced() ? '' : ' sleep');
+    $('mascot').setAttribute('aria-label', 'Peperoncino: dorme');
+    say(line(Q.eggIdle, 'eggIdle'), 3600000);
+    bumpCounter('idle');
+  }
+  function eggWake() {
+    if (!EGGS.sleeping) return;
+    EGGS.sleeping = false; mascotTok++;
+    $('mascot-img').classList.remove('sleep');
+    $('mascot').setAttribute('aria-label', 'Peperoncino: ' + MASCOT[mascotId].label);
+    say(line(Q.eggWake, 'eggWake'), 2400);
+  }
+  function eggActivity() { if (!eggOn()) return; if (EGGS.sleeping) eggWake(); eggArmIdle(); }
+  function eggNight() {
+    if (!eggOn() || EGGS.night) return;
+    try { if (sessionStorage.getItem('parlyta:night')) { EGGS.night = true; return; } } catch (e) { }
+    var h = zparts(Date.now() - TOFF * 864e5)[3], a = ECFG.nightFrom === undefined ? 0 : ECFG.nightFrom, b = ECFG.nightTo === undefined ? 5 : ECFG.nightTo;
+    if (h < a || h >= b || anyOpen() || state.status !== 'playing') return;
+    EGGS.night = true; try { sessionStorage.setItem('parlyta:night', '1'); } catch (e) { }
+    say(line(Q.eggNight, 'eggNight'), 4200);
+  }
+  function eggWordQuip(guess) {
+    if (!eggOn() || ECFG.wordQuips === false) return false;
+    var e = Q.parole && Q.parole[guess];
+    if (!e || guess === SOL.word) return false;
+    say((e[1] && e[1].length && Math.random() < .2) ? pick(e[1]) : pick(e[0]), 3400); bumpCounter('quip');
+    return true;
+  }
+  function eggWallMaybe() {      // a ogni interazione con la mascotte (tocco o reazione a un tentativo) c'e' una piccola probabilita'
+    if (!eggOn() || EGGS.sleeping || EGGS.wallBusy) return false;
+    if (Math.random() >= (ECFG.wallChance === undefined ? 0.02 : ECFG.wallChance)) return false;
+    eggWall(); return true;
+  }
+  function eggWall() {
+    EGGS.wallBusy = true; mascotTok++;
+    var img = $('mascot-img'), board = $('board');
+    say(line(Q.eggWall, 'eggWall'), 3600); bumpCounter('wall');
+    if (reduced()) { setTimeout(function () { EGGS.wallBusy = false; }, 3600); return; }
+    img.className = 'mimg a-wall'; $('mascot').classList.add('wall');
+    setTimeout(function () { board.classList.add('knock'); }, 760);
+    setTimeout(function () { board.classList.remove('knock'); }, 1380);
+    setTimeout(function () { $('mascot').classList.remove('wall'); if (img.classList.contains('a-wall')) { img.className = 'mimg'; playMascot(img, mascotId, true); } EGGS.wallBusy = false; }, 2000);
+  }
+  function eggInit() {
+    if (!eggOn()) return;
+    ['keydown', 'pointerdown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, eggActivity, true); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) { EGGS.hiddenAt = Date.now(); return; }
+      if (EGGS.hiddenAt && Date.now() - EGGS.hiddenAt > 30 * 60 * 1000) eggNight();   // tornando dopo mezz'ora, a notte fonda
+      eggArmIdle();
+    });
+    eggArmIdle(); setTimeout(eggNight, 1800);
+  }
+  window.__parlytaEgg = { annoyed: eggAnnoyed, wall: eggWall, night: eggNight, idle: eggIdleFire, wake: eggWake, state: EGGS };
 
 
   /* pioggia di peperoncini: tutti i nostri peperoncini colorati (canvas, nessuna libreria), su tre piani di profondità */
@@ -756,6 +1023,101 @@
     showDefs();
   }
 
+  /* ---------- livello di piccantezza, schede del trofeo, statistiche avanzate ---------- */
+  var statTab = 'over', statMode = 'daily';
+  function fmtN(n) { try { return n.toLocaleString('it-IT'); } catch (e) { return String(n); } }
+  function fmtAvg(x) { return x === null || x === undefined ? '—' : x.toFixed(2).replace('.', ','); }
+  var PEPPER_SVG = '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><path class="pb" d="M20 8C25 8 28 11.500 27 16.500C26 22 19 28 8.500 28.500C5.800 28.600 5.200 26.500 7 25.200C12.500 21.500 13 17 14.500 13C15.800 9.800 17.600 8 20 8Z"/><path class="ph" d="M22.500 12.500C24.300 13.500 24.800 15.300 24.200 17.300"/><path class="ps" d="M19.600 8.600C18.800 5.600 20.300 3.300 23.600 2.400L24.700 4.600C22.900 5.200 22.400 6.500 22.900 8.500Z"/></svg>';
+  function renderLevel() {
+    var el = $('lvl-card'); el.innerHTML = '';
+    if (!on('xp')) { el.hidden = true; return; }
+    el.hidden = false;
+    var xp = xpNow(), lv = PG.levelOf(xp), dots = '';
+    el.style.setProperty('--lc', lv.color);
+    for (var i = 0; i < lv.count; i++) dots += '<i' + (i <= lv.index ? ' class="on"' : '') + '></i>';
+    el.innerHTML = '<div class="lvl-top"><span class="lvl-ico">' + PEPPER_SVG + '</span><div class="lvl-id"><small>Livello di piccantezza ' + (lv.index + 1) + ' di ' + lv.count + '</small><b class="lvl-name"></b></div><span class="lvl-xp"></span></div>' +
+      '<div class="lvl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div><p class="lvl-next"></p><div class="lvl-dots" aria-hidden="true">' + dots + '</div>';
+    el.querySelector('.lvl-name').textContent = lv.name + (lv.stars ? ' ★' + lv.stars : '');
+    el.querySelector('.lvl-xp').textContent = fmtN(xp) + ' XP';
+    var bar = el.querySelector('.lvl-bar'); bar.setAttribute('aria-valuenow', String(lv.pct));
+    bar.setAttribute('aria-label', lv.max ? 'Avanzamento verso la prossima stella' : 'Avanzamento verso ' + lv.next);
+    bar.firstChild.style.width = lv.pct + '%';
+    el.querySelector('.lvl-next').textContent = lv.max ? 'Livello massimo raggiunto · prossima stella a ' + fmtN(lv.to) + ' XP (mancano ' + fmtN(lv.to - xp) + ')' : 'Prossimo: ' + lv.next + ' a ' + fmtN(lv.to) + ' XP · mancano ' + fmtN(lv.to - xp);
+  }
+  function fmtDate(iso) { return iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : ''; }
+  function medalCard(m, today) {
+    var got = !!(m.unlocked || m.satisfied), hide = m.secret && !got, li = document.createElement('li');
+    li.className = 'mcard ' + (got ? 'on' : 'off') + (hide ? ' secret' : '') + (got && m.unlocked === today ? ' new' : '');
+    var ic = document.createElement('span'); ic.className = 'mic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = hide ? '❔' : m.icon;
+    var nm = document.createElement('b'); nm.className = 'mname'; nm.textContent = hide ? '???' : m.name;
+    var ds = document.createElement('span'); ds.className = 'mdesc'; ds.textContent = hide ? 'Medaglia segreta' : m.desc;
+    var st = document.createElement('span'); st.className = 'sr-only'; st.textContent = got ? '. Sbloccata' + (m.unlocked ? ' il ' + fmtDate(m.unlocked) : '') : hide ? '. Bloccata, segreta' : '. Bloccata' + (m.goal > 1 ? ', ' + m.cur + ' su ' + m.goal : '');
+    li.appendChild(ic); li.appendChild(nm); li.appendChild(ds); li.appendChild(st);
+    if (got) { var dt = document.createElement('span'); dt.className = 'mdate'; dt.setAttribute('aria-hidden', 'true'); dt.textContent = m.unlocked === today ? 'Nuova!' : fmtDate(m.unlocked); li.appendChild(dt); }
+    else if (!hide && m.goal > 1) {
+      var bar = document.createElement('span'); bar.className = 'mbar'; bar.setAttribute('aria-hidden', 'true'); var f = document.createElement('i'); f.style.width = Math.round(100 * m.cur / m.goal) + '%'; bar.appendChild(f);
+      var pc = document.createElement('span'); pc.className = 'mprog'; pc.setAttribute('aria-hidden', 'true'); pc.textContent = fmtN(m.cur) + ' / ' + fmtN(m.goal); li.appendChild(bar); li.appendChild(pc);
+    }
+    return li;
+  }
+  function renderMedals() {
+    var body = $('med-body'), sum = $('med-sum'); body.innerHTML = ''; sum.innerHTML = '';
+    if (!on('medals')) return;
+    var ms = PG.medalStatus(buildH(), ctxP()), today = isoToday(), done = ms.list.filter(function (m) { return m.unlocked || m.satisfied; }).length, tot = ms.list.length;
+    var h = document.createElement('p'); h.className = 'msum-t'; h.innerHTML = '<b></b> medaglie sbloccate su ' + tot; h.firstChild.textContent = String(done); sum.appendChild(h);
+    var br = document.createElement('div'); br.className = 'lvl-bar'; br.setAttribute('role', 'progressbar'); br.setAttribute('aria-valuemin', '0'); br.setAttribute('aria-valuemax', String(tot)); br.setAttribute('aria-valuenow', String(done)); br.setAttribute('aria-label', 'Medaglie sbloccate');
+    var bi = document.createElement('i'); bi.style.width = Math.round(100 * done / tot) + '%'; br.appendChild(bi); sum.appendChild(br);
+    function section(title, list, count) {
+      if (!list.length) return;
+      var sec = document.createElement('section'); sec.className = 'mgroup';
+      var hh = document.createElement('h3'); hh.textContent = title; if (count) { var c = document.createElement('span'); c.textContent = count; hh.appendChild(c); } sec.appendChild(hh);
+      var ul = document.createElement('ul'); ul.className = 'mgrid'; list.forEach(function (m) { ul.appendChild(medalCard(m, today)); }); sec.appendChild(ul); body.appendChild(sec);
+    }
+    var close = ms.list.filter(function (m) { return !m.secret && !(m.unlocked || m.satisfied) && m.goal > 1 && m.cur / m.goal >= 0.5; }).sort(function (a, b) { return b.cur / b.goal - a.cur / a.goal; }).slice(0, 3);
+    section('Quasi sbloccate', close, '');
+    PG.GROUPS.forEach(function (g) {
+      var list = ms.list.filter(function (m) { return m.group === g.id; });
+      section(g.name, list, list.filter(function (m) { return m.unlocked || m.satisfied; }).length + '/' + list.length);
+    });
+  }
+  function setTab(t) {
+    statTab = t;
+    ['over', 'stat', 'med'].forEach(function (k) { var sel = k === t; $('tab-' + k).setAttribute('aria-selected', String(sel)); $('tab-' + k).tabIndex = sel ? 0 : -1; $('panel-' + k).hidden = !sel; });
+    if (t === 'stat') renderAdv();
+    if (t === 'med') renderMedals();
+  }
+  function advRow(parent, label, value) {
+    var r = document.createElement('div'); r.className = 'arow';
+    var a = document.createElement('span'); a.textContent = label; var b = document.createElement('b'); b.textContent = value;
+    r.appendChild(a); r.appendChild(b); parent.appendChild(r);
+  }
+  function periodText(x) {
+    if (!x || !x.days) return 'non disponibile';
+    return x.played + ' giocati · ' + x.wins + ' vinti · ' + x.missed + ' mancati';
+  }
+  function renderAdv() {
+    var body = $('adv-body'); body.innerHTML = '';
+    Array.prototype.forEach.call(document.querySelectorAll('#seg-statmode button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === statMode)); });
+    if (!PG) return;
+    var s = PG.advStats(buildH(), ctxP(), statMode), nums = document.createElement('div'); nums.className = 'anums';
+    [[s.played, 'Concluse'], [s.wins, 'Vittorie'], [s.losses, 'Sconfitte'], [s.pct + '%', 'Vittorie sul totale'],
+     [fmtAvg(s.avgWins), 'Tentativi medi (vittorie)'], [s.distinct, 'Parole diverse indovinate'], [s.streak, 'Serie attuale'], [s.max, 'Serie migliore']].forEach(function (x) {
+      var d = document.createElement('div'); d.className = 'stat'; var b = document.createElement('b'); b.textContent = x[0]; var sp = document.createElement('span'); sp.textContent = x[1]; d.appendChild(b); d.appendChild(sp); nums.appendChild(d);
+    });
+    body.appendChild(nums);
+    if (statMode === 'daily') {
+      var h1 = document.createElement('h3'); h1.textContent = 'Ultimi giorni'; body.appendChild(h1);
+      var w1 = document.createElement('div'); w1.className = 'alist'; advRow(w1, 'Ultimi 7 giorni', periodText(s.last7)); advRow(w1, 'Ultimi 30 giorni', periodText(s.last30)); body.appendChild(w1);
+      var h2 = document.createElement('h3'); h2.textContent = 'Media con penalità'; body.appendChild(h2);
+      var w2 = document.createElement('div'); w2.className = 'alist';
+      [['Questa settimana', s.week], ['Settimana scorsa', s.prevWeek], ['Questo mese', s.month], ['Mese scorso', s.prevMonth]].forEach(function (x) { advRow(w2, x[0], x[1].avg === null ? 'non disponibile' : fmtAvg(x[1].avg) + ' / 6'); });
+      body.appendChild(w2);
+      var f = document.createElement('p'); f.className = 'fine'; f.textContent = 'Vittoria = tentativi usati; sconfitta (X/6) = 7; giorno mancato (X/X) = 10. Conta dal tuo primo giorno di gioco e solo i giorni chiusi, quindi la media può superare 6.'; body.appendChild(f);
+    } else if (s.legacy) {
+      var f2 = document.createElement('p'); f2.className = 'fine'; f2.textContent = 'Partite registrate una per una: ' + s.detailed + '. Altre ' + s.legacy + ' vengono dai vecchi contatori (senza dettaglio).'; body.appendChild(f2);
+    }
+  }
+
   /* ---------- statistiche ---------- */
   function openStats() {
     $('stats-title').innerHTML = 'Statistiche' + (MODE === 'inf' ? ' ' + INF_SVG : '') + (TEST ? ' di prova' : '');
@@ -763,7 +1125,7 @@
     $('stats-note').hidden = !TEST; $('modal-stats').querySelector('.sheet').classList.toggle('is-test', TEST);
     $('btn-daily').hidden = MODE !== 'inf';
     var nums = $('stats-nums'); nums.innerHTML = '';
-    [[stats.played, 'Giocate'], [stats.played ? Math.round(100 * stats.wins / stats.played) : 0, '% vittorie'],
+    [[stats.played, 'Giocate'], [(stats.played ? Math.round(100 * stats.wins / stats.played) : 0) + '%', 'Vittorie'],
      [stats.streak, 'Serie attuale'], [stats.max, 'Serie migliore']].forEach(function (x) {
       var d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b>' + x[0] + '</b><span>' + x[1] + '</span>'; nums.appendChild(d);
     });
@@ -774,6 +1136,9 @@
       r.innerHTML = '<span class="n">' + (i + 1) + '</span><div class="bar' + (i === hl ? ' hl' : '') + '" style="width:' + Math.max(8, Math.round(100 * v / mx) * 0.85) + '%">' + v + '</div>';
       dist.appendChild(r);
     });
+    statMode = MODE; renderLevel();
+    $('tab-stat').hidden = !on('advStats'); $('tab-med').hidden = !on('medals');
+    $('trophy-tabs').hidden = !on('advStats') && !on('medals'); setTab('over');
     fillEnd(); countdown(); show('modal-stats');
   }
   var lastFocus = null;
@@ -806,11 +1171,11 @@
   var PEPPER = '🌶️'; /* peperoncino al posto della Y nel nome condiviso */
   function shareText() {
     var dark = document.documentElement.getAttribute('data-theme') === 'dark', hc = !!settings.contrast;
-    var sq = { c: hc ? '🟧' : '🟩', p: hc ? '🟦' : '🟨', a: dark ? '⬛' : '⬜' };
+    var sq = { c: hc ? '🟧' : '🟩', p: hc ? '🟦' : '🟨', a: dark ? '⬛' : '⬜' }; sq.x = sq.p;   // mezza giusta (accento): nella condivisione e' un giallo
     var BR = 'PARL' + PEPPER + 'TA';
     var name = TEST ? BR + ' prova' : BR + ' nº ' + state.n;   // la modalità infinita non si condivide
     var head = name + ' • ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
-    var grid = state.rows.map(function (g) { return evaluate(g, SOL.word).map(function (e) { return sq[e]; }).join(''); }).join('\n');
+    var grid = state.rows.map(function (g) { return accentView(evaluate(g, SOL.word), g).map(function (e) { return sq[e]; }).join(''); }).join('\n');
     return head + '\n\n' + grid;
   }
   function copy(text) {
@@ -875,8 +1240,14 @@
       c.fillText(won ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto', W / 2, 678);
       var D2 = 78, G = 16, bh = n * D2 + (n - 1) * G, y0 = 720 + (470 - bh) / 2, x0 = (W - (5 * D2 + 4 * G)) / 2;
       state.rows.forEach(function (g, r) {
-        evaluate(g, SOL.word).forEach(function (e, q) {
-          c.fillStyle = cols[e]; c.beginPath(); c.arc(x0 + q * (D2 + G) + D2 / 2, y0 + r * (D2 + G) + D2 / 2, D2 / 2, 0, Math.PI * 2); c.fill();
+        accentView(evaluate(g, SOL.word), g).forEach(function (e, q) {
+          var cx = x0 + q * (D2 + G) + D2 / 2, cy = y0 + r * (D2 + G) + D2 / 2, R = D2 / 2;
+          if (e === 'x') {      // mezza giusta: meta' colore "giusta", meta' "presente" (diagonale come sulla tessera)
+            c.fillStyle = cols.c; c.beginPath(); c.arc(cx, cy, R, Math.PI * .75, Math.PI * 1.75, false); c.closePath(); c.fill();
+            c.fillStyle = cols.p; c.beginPath(); c.arc(cx, cy, R, Math.PI * 1.75, Math.PI * 2.75, false); c.closePath(); c.fill();
+            return;
+          }
+          c.fillStyle = cols[e]; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
         });
       });
       var st = D.stats.streak || 0;
@@ -914,58 +1285,52 @@
   /* ---------- esporta / importa i progressi (un file, nessun server) ---------- */
   var NS = TEST ? 'prova' : 'v2';
   function packProgress() {
-    var st = D.state, i = INF.stats;
-    return { app: 'parlyta', v: 1, ns: NS, saved: new Date().toISOString().slice(0, 10), hist: D.stats.hist,
-      today: { n: st.n, w: st.word, r: st.rows, s: st.status }, inf: { played: i.played, wins: i.wins, streak: i.streak, max: i.max, dist: i.dist } };
+    var H = buildH(), st = D.state, daily = {};
+    Object.keys(H.daily).forEach(function (n) { daily[n] = { k: H.daily[n].k, r: H.daily[n].r }; if (H.daily[n].t !== undefined) daily[n].t = H.daily[n].t; });
+    return { app: 'parlyta', v: 2, ns: NS, saved: isoToday(), daily: daily, today: { n: st.n, w: st.word, r: st.rows, s: st.status },
+      inf: { games: Object.keys(H.inf).map(function (id) { return H.inf[id]; }), legacy: H.infLegacy }, medals: H.medals, counters: H.counters };
   }
   function doExport() {
     var blob = new Blob([JSON.stringify(packProgress())], { type: 'application/json' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'parlyta-' + (TEST ? 'prova-' : '') + 'progressi.json'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('File dei progressi salvato', 2400);
   }
-  function rank(status, n) { return (status !== 'playing' ? 100 : 0) + n; }
-  function mergeProgress(d) {       // unisce senza cancellare: giorni in comune -> vince il risultato migliore
-    if (!d || typeof d !== 'object' || d.app !== 'parlyta' || d.v !== 1) throw new Error('formato');
-    if (d.ns !== NS) throw new Error('ns');
-    var h = D.stats.hist, src = d.hist && typeof d.hist === 'object' ? d.hist : {}, changed = 0;
-    Object.keys(src).forEach(function (k) {
-      var n = +k, v = +src[k];
-      if (n !== Math.floor(n) || Math.abs(n) > 100000 || v !== Math.floor(v) || v < 0 || v > TRIES) return;
-      var c = h[n];
-      if (c === undefined || (v > 0 && (c === 0 || v < c))) { h[n] = v; changed++; }
-    });
-    var ls = D.state, t = d.today;     // la partita di oggi: la prende solo se è la stessa parola ed è piu' avanti
-    if (t && t.n === ls.n && t.w === ls.word && Array.isArray(t.r) && t.r.length <= TRIES && t.r.every(function (g) { return typeof g === 'string' && /^[a-zàèìòù]{5}$/.test(g); }) &&
-        (t.s === 'playing' || (t.s === 'won' && t.r[t.r.length - 1] === ls.word) || (t.s === 'lost' && t.r.length === TRIES && t.r[TRIES - 1] !== ls.word)) &&
-        rank(t.s, t.r.length) > rank(ls.status, ls.rows.length)) {
-      ls.rows = t.r.slice(); ls.status = t.s;
-      if (t.s !== 'playing') { ls.counted = true; var rr = t.s === 'won' ? t.r.length : 0, c2 = h[ls.n]; if (c2 === undefined || (rr > 0 && (c2 === 0 || rr < c2))) { h[ls.n] = rr; changed++; } }
-      changed++;
-    }
-    recompute(D.stats);
-    var ri = d.inf;     // modalità infinita: tiene i contatori di chi ha giocato di piu'
-    if (ri && +ri.played > INF.stats.played && Array.isArray(ri.dist) && ri.dist.length === 6 && ri.dist.every(function (x) { return +x >= 0; })) {
-      INF.stats = { played: +ri.played | 0, wins: +ri.wins | 0, streak: +ri.streak | 0, max: +ri.max | 0, dist: ri.dist.map(function (x) { return +x | 0; }) }; changed++;
-    }
-    return changed;
+  /* ---- unione dei progressi (regole in progress.js): per ogni giorno vince il risultato migliore, griglia e storico dello stesso record;
+     partite infinite unite per ID e senza doppioni; reimportare lo stesso file non cambia nulla; A<-B e B<-A danno lo stesso storico.
+     Il file viene convalidato per intero PRIMA di toccare il salvataggio: se non va bene, non cambia niente. */
+  function mergeProgress(d) {
+    ensureShapes();
+    var T = D.state, H = buildH(true), L = { H: H, today: { n: T.n, word: T.word, rows: T.rows.slice(), status: T.status, counted: T.counted } };
+    var ch = PG.mergeInto(L, d, ctxP());
+    T.rows = L.today.rows; T.status = L.today.status; T.counted = L.today.counted;
+    Object.keys(H.daily).forEach(function (n) { D.stats.hist[n] = H.daily[n].k; if (H.daily[n].r) D.stats.g[n] = H.daily[n].r.slice(); if (H.daily[n].t !== undefined) D.stats.t[n] = H.daily[n].t; else delete D.stats.t[n]; });
+    INF.games = H.inf; INF.legacy = H.infLegacy; META.medals = H.medals; META.counters = H.counters;
+    recompute(D.stats); refreshInf(); evalMedals();
+    return ch;
   }
+  window.__parlytaProg = PG;
+  window.__parlytaBuildH = function () { return PG ? buildH(true) : null; };
+  window.__parlytaInk = inkShadows;      // per i test: ricalcola le ombre/luci delle lettere dopo un cambio di palette fatto a mano
   function doImport(file) {
     if (!file) return;
-    if (file.size > 300000) return toast('File non valido', 2600);
+    if (file.size > 3000000) return toast('File non valido', 2600);
     var fr = new FileReader();
     fr.onerror = function () { toast('Lettura del file non riuscita', 2600); };
     fr.onload = function () {
       var d, n;
       try { d = JSON.parse(String(fr.result)); } catch (e) { return toast('File non valido', 2600); }
+      try { var raw = {}; ['state', 'stats', 'inf', 'meta'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; }); localStorage.setItem(SK + 'backup2', JSON.stringify({ at: new Date().toISOString(), raw: raw })); } catch (e) { }   // copia di sicurezza prima di unire
       try { n = mergeProgress(d); }
-      catch (e) { return toast(e && e.message === 'ns' ? (TEST ? 'Questo file viene dal gioco ufficiale, non dalla prova' : 'Questo file viene dalla prova, non dal gioco ufficiale') : 'File non valido', 3200); }
-      store(SK + 'stats', D.stats); store(SK + 'state', D.state); store(SK + 'inf', INF);
-      toast(n ? 'Progressi importati · serie ' + D.stats.streak : 'Già tutto aggiornato', 2400);
+      catch (e) { return toast(e && e.message === 'ns' ? (TEST ? 'Questo file viene dal gioco ufficiale, non dalla prova' : 'Questo file viene dalla prova, non dal gioco ufficiale') : e && e.message === 'versione' ? 'File di una versione più recente del gioco' : 'File non valido', 3200); }
+      store(SK + 'stats', D.stats); store(SK + 'state', D.state); store(SK + 'inf', INF); store(SK + 'meta', META);
+      toast(n.changed ? 'Progressi uniti · serie ' + D.stats.streak : 'Già tutto aggiornato', 2600);
       setTimeout(function () { location.reload(); }, 1300);
     };
     fr.readAsText(file);
   }
   window.__parlytaCard = cardBlob;
+  window.__parlytaAccent = function (guess, word) { return accentView(evaluate(guess, word), guess, word).join(''); };   // per i test
+  window.__parlytaWordOfDay = wordOfDay; window.__parlytaDay = function () { return N_TODAY; };
   window.__parlytaShareText = shareText;
   window.__parlytaSay = say;
 
@@ -974,12 +1339,12 @@
     for (var r = 0; r < TRIES; r++) {
       paintRow(r, [], null);
       rowEls[r].className = 'row';
-      Array.prototype.forEach.call(tilesOf(r), function (t) { t.classList.remove('wave', 'reveal', 'r-correct', 'r-present', 'r-absent', 'hold', 'cursor'); t.style.animationDelay = ''; });
+      Array.prototype.forEach.call(tilesOf(r), function (t) { t.classList.remove('wave', 'reveal', 'r-correct', 'r-present', 'r-absent', 'r-half', 'hold', 'cursor'); t.style.animationDelay = ''; });
     }
     keyState = {}; paintKeys(); cur = []; busy = false;
   }
   function restoreGame() {
-    state.rows.forEach(function (g, r) { var ev = evaluate(g, SOL.word); reveal(r, g, ev, null, true); noteKeys(g, ev); });
+    state.rows.forEach(function (g, r) { var ev = accentView(evaluate(g, SOL.word), g); reveal(r, g, ev, null, true); noteKeys(g, ev); });
     paintKeys();
     if (state.status === 'won') setMascot('victory', true);
     else if (state.status === 'lost') setMascot('defeat', true);
@@ -1023,7 +1388,7 @@
   /* ---------- avvio ---------- */
   function countdown() {
     if (LOCKED) {
-      var left = Math.floor((new Date(2027, 0, 1, 0, 0, 0) - new Date()) / 1000);
+      var left = Math.floor((zoneMidnight(2027, 0, 1) - Date.now()) / 1000);
       if (left <= 0) { location.reload(); return; }
       var q = function (x) { return ('0' + x).slice(-2); };
       $('soon-count').textContent = Math.floor(left / 86400) + 'g ' + q(Math.floor(left / 3600) % 24) + 'h ' + q(Math.floor(left / 60) % 60) + 'min ' + q(left % 60) + 's';
@@ -1031,7 +1396,7 @@
     }
     var n = nowParts();
     if (n[0] !== P[0] || n[1] !== P[1] || n[2] !== P[2]) { if (MODE === 'inf') { dateChanged = true; return; } location.reload(); return; }
-    var now = new Date(), next = new Date(P[0], P[1], P[2] + 1, 0, 0, 0), s = Math.max(0, Math.floor((next - now) / 1000));
+    var now = Date.now() - TOFF * 864e5, next = zoneMidnight(P[0], P[1], P[2] + 1), s = Math.max(0, Math.floor((next - now) / 1000));   // in anteprima il giorno e' spostato (TOFF): anche l'ora corrente
     var p = function (x) { return ('0' + x).slice(-2); };
     $('countdown').textContent = Math.floor(s / 3600) + 'h ' + p(Math.floor(s / 60) % 60) + 'min ' + p(s % 60) + 's';
   }
@@ -1039,11 +1404,13 @@
   function init() {
     if (LOCKED) document.body.classList.add('locked');
     if (TEST) $('proof').hidden = false;
+    if (PG) { migrate(); ensureShapes(); refreshInf(); evalMedals(); }
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi
     restoreGame(); modeUI(); updateStreak(); if (!LOCKED) save();
-    $('mascot').onclick = function () { this.blur(); mascotSays(); };
+    $('mascot').onclick = function () { this.blur(); if (eggClickCheck() || eggWallMaybe()) return; mascotSays(); };
+    eggInit();
     setTimeout(function () { ['victory', 'happy', 'grimace', 'furious', 'defeat'].forEach(function (n) { new Image().src = 'img/' + n + '.webp'; }); }, 900);
     var sm = store(SK + 'mode'), resumeInf = false;
     if (state.status !== 'playing') {
@@ -1056,6 +1423,14 @@
 
     $('btn-help').onclick = function () { show('modal-help'); };
     $('btn-stats').onclick = openStats;
+    $('trophy-tabs').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-tab]') : null; if (b) setTab(b.getAttribute('data-tab')); });
+    $('trophy-tabs').addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+      var tabs = ['over', 'stat', 'med'].filter(function (k) { return !$('tab-' + k).hidden; }), i = tabs.indexOf(statTab);
+      i = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      e.preventDefault(); setTab(tabs[i]); $('tab-' + tabs[i]).focus();
+    });
+    $('seg-statmode').addEventListener('click', function (e) { var b = e.target.closest ? e.target.closest('[data-v]') : null; if (b) { statMode = b.getAttribute('data-v'); renderAdv(); } });
     $('btn-result').onclick = openStats;
     $('btn-settings').onclick = function () { show('modal-settings'); };
     document.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = hideAll; });

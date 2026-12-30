@@ -7,7 +7,7 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 
 - Parole di 5 lettere. Modalità principale: la parola del giorno. Dopo la partita si può continuare con la **modalità infinita** (vedi sotto).
 - Le lettere accentate `à è ì ò ù` sono lettere a sé (*città* ≠ *citta*). Da tastiera fisica anche `é í á ó ú` valgono come `è ì à ò ù`. A fine partita la parola compare con l'accento corretto.
-- Ogni soluzione ha una definizione, mostrata a fine partita. Per le forme (plurali, femminili, voci verbali) la definizione dice di quale parola sono e che cosa significa quella parola. Le parole il cui significato non era verificabile non sono tra le soluzioni (restano accettate come tentativi).
+- Ogni soluzione ha una definizione, mostrata a fine partita. Per le forme (plurali, femminili, voci verbali) la definizione dice di quale parola sono e che cosa significa quella parola. Se una parola ha più significati compaiono tutti (fino a 12; il primo in evidenza, gli altri sotto «Altri significati»), anche i sensi di forme omografe (per es. *sfili*: voce di *sfilare* e di *sfilata*). Le parole il cui significato non era verificabile non sono tra le soluzioni (restano accettate come tentativi).
 - Animazioni: nelle impostazioni si scelgono *Attive* (predefinito), *Sistema* (segue l'impostazione del dispositivo) o *Spente*.
 - Tastiera classica: Invio a sinistra e Canc a destra della riga `z x c v b n m`, sotto la riga con le lettere accentate.
 - La condivisione dei risultati usa lo stesso formato di Par🇮🇹le: `PARL🌶️TA nº N • X/6` + riga vuota + griglia di emoji (il peperoncino sostituisce la Y).
@@ -20,11 +20,12 @@ Finita la parola del giorno compare «Continua a giocare» (con l'icona dell'inf
 - Si torna alla parola del giorno dalla schermata finale. Chiudendo e riaprendo la pagina si riprende da dove si era.
 
 ## Tensione di gioco
-L'**alone ai bordi dello schermo** (impostazione «Alone ai bordi»: Auto, Leggero, Intenso, Spento) cambia con la partita: caldo con 2 tentativi rimasti, più acceso con 3 lettere giuste, dorato e a colori del tema quando manca una sola lettera, rosso al panico dell'ultimo tentativo, rosso e oro all'ultima chance. Su telefono (Auto) è leggero e senza fascio rotante.
+L'**alone ai bordi dello schermo** (impostazione «Alone ai bordi»: Auto, Leggero, Intenso, Spento) c'è in **tutte e 6 le fasi** della partita; la fase è il numero del tentativo in corso. Il colore cambia fase dopo fase e ogni alone è cangiante (due tinte che si alternano), mai statico: 1 bianco con grigio · 2 azzurro con ghiaccio · 3 giallo con oro · 4 rosso con arancio · 5 viola con rosa · 6 **opale**: bordi multicolore perlacei con tutti i colori (bianco, azzurro, blu, rosso, giallo, viola, verde) che scorrono lenti. Con ogni fase crescono intensità e velocità del movimento; con 3 lettere giuste nell'ultimo tentativo l'alone si accende, con 4 accelera ancora; al cambio di fase c'è un breve lampo. A partita finita l'alone sparisce. Su telefono (Auto) è la versione leggera, senza fascio rotante. Le fasi sono in `style.css` (`html[data-phase="N"] #tension`) e si possono cambiare o scambiare.
 
 
 - Accanto a ogni riga c'è un peperoncino-termometro che prende il colore del peperoncino della mascotte (blu = lontano, rosso = caldissimo).
 - All'ultimo tentativo l'alone ai bordi batte come un cuore, la rivelazione delle lettere rallenta e l'ultima tessera trema prima di girarsi. Scintille dalle tessere giuste.
+- **Profondità**: griglia e tastiera hanno luci e ombre morbide (luce da alto a sinistra, tessere vuote leggermente incavate, tessere colorate appena sollevate), uguali nel tema chiaro e in quello scuro. I colori di *giusta* e *presente* sono un po' più vividi (nel tema scuro leggermente più pastello); il colore delle lettere sulle tessere si adegua (ombra o rilievo a seconda che il testo sia chiaro o scuro).
 - Vittoria: pioggia di tutti i peperoncini colorati.
 
 ## Peperoncino e grafica
@@ -46,7 +47,38 @@ Sono **spenti di default**. Si attivano dall'interruttore "Suoni" nelle impostaz
 - In fondo alla partita, il pulsante **Immagine** crea una carta 1080×1350 (logo, esito, pallini colorati, serie). Non contiene le lettere, quindi non svela la parola. Su telefono si apre il menu di condivisione, su PC il file viene scaricato.
 
 ## Progressi su più dispositivi
-Il sito non ha server né account: i progressi stanno nel browser. Per portarli altrove: **Impostazioni → Esporta progressi** scarica un file `parlyta-progressi.json`; sull'altro dispositivo **Importa progressi** lo carica. I progressi si **uniscono**: per ogni giorno vince il risultato migliore, la serie si ricalcola dallo storico e la partita di oggi viene presa solo se è la stessa parola ed è più avanti. Il file della prova e quello ufficiale non si mescolano.
+Il sito non ha server né account: i progressi stanno nel browser. Per portarli altrove: **Impostazioni → Esporta progressi** scarica un file `parlyta-progressi.json` (formato v2); sull'altro dispositivo **Importa progressi** lo carica. Si accettano anche i file v1 delle versioni precedenti.
+
+**Modello dati.** Tutto (statistiche, XP, livello, medaglie) si ricalcola da uno storico canonico: un record per ogni giorno della parola del giorno (esito, tentativi, griglia, minuto di fine partita) e un record per ogni partita infinita (con ID), più la data di sblocco delle medaglie e i contatori degli easter egg. Al primo avvio con dati vecchi il sito li migrate da solo (`schema` = 2) e tiene due copie di sicurezza (`backup1`, `backup2`) nel browser.
+
+**Unione.** Regola unica: **per ogni giorno vince il risultato migliore** (vittoria, poi meno tentativi; una sconfitta batte una partita non finita; a parità si sceglie in modo fisso), senza cancellare niente. Le partite infinite si uniscono per ID, senza doppioni. I vecchi contatori dell'infinita (senza storico individuale) non danno XP né medaglie e si tiene quello con più partite. Medaglie: si tiene la data più vecchia. Contatori degli easter egg: il più alto. Reimportare lo stesso file non cambia nulla e importare A in B o B in A dà lo stesso risultato.
+
+**Sicurezza del file.** Il file viene validato per intero prima di toccare qualcosa: valori fuori scala, giorni futuri, chiavi sconosciute, medaglie inesistenti, file di un'altra versione del sito (prova/ufficiale) o troppo grandi (oltre 6000 giorni, 20000 partite infinite, 3 MB) vengono rifiutati o scartati e lo stato resta com'era. La partita infinita in corso non viene esportata.
+
+## Livelli, XP e medaglie
+Aprendo il trofeo ci sono tre schede: **Panoramica**, **Statistiche**, **Medaglie**.
+
+**XP e livelli** (valori in `data/config.js`, sezione `xp` e `levels`). Parola del giorno: 20 XP per la vittoria + 4 per ogni tentativo risparmiato (max 40), 8 per una sconfitta. Infinita: 3 XP per vittoria + 1 per ogni tentativo risparmiato, al massimo 12 XP al giorno. Sette livelli di piccantezza: Peperone 0, Jalapeño 500, Cayenna 2000, Habanero 6000, Scorpion 15000, Carolina Reaper 32000, Inferno 60000 XP. Dopo Inferno si continua con una ★ ogni 10000 XP. La progressione è volutamente lenta: un giocatore perfetto arriva a Inferno in circa 3 anni, uno regolare in 4-5. `scripts/sim_xp.js` simula vari tipi di giocatore.
+
+**Medaglie** (63, in `progress.js`; soglie sovrascrivibili da `config.medals`). Gruppi: inizi, tentativi, serie, traguardi, parole, situazioni, infinita, calendario, ora del giorno, rango (legate ai livelli) e segrete (8, si vedono solo quando si sbloccano). Le medaglie non danno XP. Quelle dell'ora e quelle segrete legate agli easter egg contano solo dal lancio. Nessuna medaglia sblocca contenuti o temi, per scelta.
+
+## Easter egg
+Cinque, tutte attivabili/regolabili da `data/config.js` (`flags.eggs` e sezione `eggs`; frasi in `data/battute.js`):
+1. **Troppi click** sul peperoncino (10 in 8 secondi): si arrabbia (poi pausa di 60 s).
+2. **Inattività** (3 minuti fermi durante la partita): si addormenta, si sveglia al primo tocco.
+3. **Notte** (00:00-05:00, ora di Roma): un commento per sessione.
+4. **Parole particolari** tentate (cazzo, pizza, birra, amore…): una battuta dedicata, a volte rara.
+5. **Quarta parete**: raramente (2%) il peperoncino bussa verso lo schermo.
+Con le animazioni spente restano solo i fumetti.
+
+## Scelte escluse
+Per decisione: niente PWA/offline, niente durata media delle partite, niente storico/archivio delle parole passate né dizionario personale (permetterebbe di segnarsi le parole in anticipo), niente accessori per la mascotte, niente temi o contenuti da sbloccare.
+
+## Fuso orario
+Il cambio di parola avviene a mezzanotte di **Europe/Rome**, qualunque sia il fuso del dispositivo; il conto alla rovescia usa lo stesso fuso.
+
+## Accenti: tessera «metà e metà»
+Le lettere accentate (à è ì ò ù) sono lettere a sé. Per aiutare chi non lo sa, se provi una vocale **senza accento** dove la soluzione ha **la stessa vocale con l'accento**, la tessera (e il tasto) diventa metà colore «giusta» e metà colore «presente», in diagonale, in tutte le palette, in chiaro e in scuro (la lettera prende l'inchiostro più leggibile su entrambe le metà). Vale con «Simboli sulle lettere» (puntino + anello) e con l'alto contrasto; nella condivisione è un 🟨 e nella carta immagine un pallino diviso a metà. Conta come lettera assente per punteggio, tensione, medaglie e reazioni: è solo un aiuto visivo. Se la soluzione ha una sola vocale accentata, si illumina una sola tessera (prima quella al posto giusto). La prima volta compare un avviso che spiega il significato. Si spegne con `flags.accentHalf: false` in `data/config.js`. Test (progetto di lavoro, non incluso nello zip): `scripts/test_half.py`.
 
 ## Come funziona la parola del giorno
 
@@ -64,6 +96,8 @@ Le parole speciali dei giorni di festa hanno la precedenza sulla parola ordinari
 | `data/defs.js` | definizioni delle soluzioni (caricate solo a fine partita) |
 | `data/themes.js` | parole a tema e forme corrette con accento acuto |
 | `data/battute.js` | le frasi del peperoncino (fumetto): errori, reazioni, vittoria, sconfitta, tocchi. Si modificano a mano: una frase per riga, tra virgolette. Ogni occasione: 80% frase ordinaria, 20% frase rara (blocco `rare`). Le frasi escono a turno, senza ripetizioni ravvicinate |
+
+Parole: **6252 soluzioni** (tutte con definizione), **8935 parole accettate** come tentativo. Tra le accettate ci sono 764 forme verbali rare o antiche che non escono mai come soluzione, e 11 forme sospese per ora (areai, immia, immio, immiò, inmia, inmio, inmiò, intua, intui, intuo, intuò: non si accettano né come tentativo né come soluzione). Le 123 forme verbali e nominali aggiunte alle soluzioni nella revisione del 30/12/2026 sono distribuite nel calendario (le prime 30 giornate non cambiano); le loro definizioni sono «con adattamenti redazionali». Per otto omografi (ritmi, gessi, tonfi, raspi, ninna, sbafo, pappo, pappi) la definizione del sostantivo è quella indicata dal curatore, messa per prima (etichetta «Definizione redazionale»), seguita dalla forma verbale. Pulizia meccanica delle definizioni (`scripts/fix_defs.py`): tolte 47 accezioni ripetute, completate le frasi troncate «Per esempio» delle forme di essere e corretto un refuso. gli script `apply_898.py` e `test_898.py` del progetto di lavoro documentano e verificano l'operazione. Revisione delle definizioni deboli (30/12/2026, `apply_review.py`): su 74 voci, 61 hanno una definizione nuova o riscritta dal curatore (etichetta «Definizione redazionale»: sinonimi secchi, rinvii, forme di essere/stare, targa, gabba ecc.) e 13 parole dubbie (atare, annea, svolo, alena, norte, abena, obito, aliso, ancoi, anare, bessi, besse, lepra) sono state tolte dalle soluzioni ma restano accettate come tentativo; il calendario delle soluzioni successive alle prime 30 giornate si è quindi spostato.
 
 Le parole provengono da dizionari liberi: Wikizionario italiano e inglese (CC BY-SA 4.0), dizionario italiano di LibreOffice (GPL 3).
 Le definizioni vengono dal Wikizionario, rielaborate in redazione; alcune sono scritte a mano (nel gioco compaiono come «redazionali» o «con adattamenti redazionali»).

@@ -285,6 +285,49 @@ window.PARLYTA_QUIPS = {
     "Non ti basta mai, eh? Mi piaci. Dai!",
     "Un'altra? Va bene, ma poi non lamentarti."
   ],
+  // easter egg: troppi clic sul peperoncino (10 in pochi secondi)
+  eggClick: [
+    "Basta! Mi stai consumando la buccia, cazzo!",
+    "Dieci clic? Ma che cazzo ti ho fatto?",
+    "Smettila o ti mollo una fiammata in faccia!",
+    "Sono un peperoncino, non un bottone, coglione!",
+    "Ancora? Ho la nausea, stronzo!",
+    "Ti sembro un giocattolo? Vaffanculo!",
+    "Vuoi una scottatura? Continua pure, pirla.",
+    "Che palle! Giocati la parola, invece di rompermi!"
+  ],
+  // easter egg: nessuno tocca niente per tre minuti, il peperoncino si addormenta
+  eggIdle: [
+    "Zzz… sveglia me quando ti decidi… Zzz…",
+    "Zzz… cinque lettere… Zzz… che noia…",
+    "Zzz… ronf… Zzz…",
+    "Mi addormento qui. Svegliami se ti viene un'idea.",
+    "Zzz… sto sognando una parola migliore della tua… Zzz…"
+  ],
+  // easter egg: il peperoncino si sveglia al primo tocco o tasto
+  eggWake: [
+    "Eh? Ero sveglio! Ero… concentrato!",
+    "Finalmente! Mi era venuto il muschio sul culo.",
+    "Oh, sei vivo. Pensavo fossi morto.",
+    "Che botta di sonno. Dai, scrivi!",
+    "Mmh? Non stavo dormendo. Stavo riposando i peperoncini."
+  ],
+  // easter egg: di notte (mezzanotte-cinque), una volta a sessione
+  eggNight: [
+    "Ma non dormi, cazzo? È notte fonda!",
+    "A quest'ora i peperoncini decenti dormono. Tu no.",
+    "Insonne anche tu? Allora giochiamo, dai.",
+    "Notte fonda e tu qui a cercare parole. Che vita di merda.",
+    "Domani avrai due occhiaie così. Ma almeno hai la parola.",
+    "Io sono un peperoncino, non ho sonno. E tu?"
+  ],
+  // easter egg: quarta parete (rarissima, solo come animazione speciale)
+  eggWall: [
+    "Sì, dico a te che mi guardi. Ti vedo, sai?",
+    "Ehi tu, oltre lo schermo! Ti ho beccato!",
+    "Bussare al vetro serve a poco, ma ci provo.",
+    "Non fare finta di niente: ti sto guardando."
+  ],
   // battute rare (20%% delle volte, per ciascuna occasione)
   rare: {
     corta: [
@@ -358,6 +401,42 @@ window.PARLYTA_QUIPS = {
       "Muovi quelle dita del cazzo, stiamo invecchiando.",
       "Apri le danze, campione di cazzate.",
       "Spero che almeno il primo tentativo non sia una merda."
+    ],
+    eggClick: [
+      "Ancora un clic e ti infilo il gambo dove non batte il sole!",
+      "Dieci dita, zero cervello: ti stai grattando i coglioni sul mio petto."
+    ],
+    eggIdle: [
+      "Zzz… ho appena sognato che indovinavi al primo colpo… Zzz… che incubo…"
+    ],
+    eggWake: [
+      "Mi hai svegliato con la grazia di una scoreggia in chiesa."
+    ],
+    eggNight: [
+      "Alle tre di notte anche le parole fanno schifo. Vai a letto, cazzone."
+    ],
+    eggWall: [
+      "Ho appena rotto la quarta parete. Il regista mi deve un aumento."
     ]
+  },
+  // easter egg: battute sulle parole giocate (solo parole valide e MAI la soluzione, valutate dopo il tentativo; non anticipano indizi).
+  // [ ordinarie (80%), rare (20%) ]
+  parole: {
+    cazzo: [["Hai scritto CAZZO. Il tuo vocabolario è commovente.", "Sì, anche io lo dico spesso. Ma non è la parola del giorno."], ["Cazzo, eh? Almeno sei sincero."]],
+    merda: [["MERDA. Hai riassunto la partita meglio di me.", "Autocritica, finalmente."], ["Merda di tentativo o tentativo di merda?"]],
+    palle: [["Mi stai rompendo le palle, e le palle non ce l'ho nemmeno.", "Palle? Che c'entrano le palle col fuoco?"], ["Hai le palle, ma il cervello dov'è?"]],
+    cacca: [["CACCA. Hai cinque anni o cosa?", "Che maturità. Applausi."], ["Cacca! Il tuo contributo alla lingua italiana."]],
+    pippa: [["PIPPA? Giochi a Parlyta o a cosa?", "Bel tentativo da pippa."], ["Pippa: il tuo unico hobby, a quanto pare."]],
+    rutto: [["RUTTO. Educazione zero, mi piaci.", "Scusati col dizionario, maleducato."], ["Un rutto di parola, e io ci sto."]],
+    puzza: [["PUZZA. Hai aperto una finestra mentale?", "Qui puzza di tentativo disperato."], ["Puzza di fallimento, ma almeno è onesto."]],
+    tette: [["TETTE. Concentrati sul gioco, pervertito.", "Occhi sullo schermo, porcellone."], ["Tette? Il pensiero fisso non aiuta."]],
+    sesso: [["SESSO. Sempre lì col cervello, eh?", "Almeno la parola è nel dizionario. Complimenti."], ["Sesso? Chiedilo a qualcun altro, io sono un peperoncino."]],
+    pirla: [["PIRLA. Ti stai descrivendo da solo?", "Un autoritratto in cinque lettere."], ["Pirla sarai tu. Ah no, l'hai scritto tu."]],
+    pizza: [["PIZZA! Ora ho fame, cazzo.", "Con l'ananas? Ti denuncio."], ["Pizza e peperoncino: il matrimonio perfetto."]],
+    birra: [["BIRRA. Gioco a sorsi? Ti capisco.", "Brindo con te. Ma la parola è un'altra."], ["Birra a quest'ora? Mi piaci."]],
+    amore: [["AMORE. Mi stai dichiarando qualcosa?", "Amore, sì, ma il fuoco viene prima."], ["Che romantico. Ma la parola è un'altra, cuore."]],
+    fuoco: [["FUOCO! Sei sulla mia lunghezza d'onda, ma non è lei.", "Fuoco, sì. Ma non quello giusto."], ["Fuoco! Mi hai fatto venire la pelle d'oca. Di peperoncino."]],
+    chili: [["CHILI. Parli del mio cugino americano?", "Chili: ottimo, ma non basta."], ["Chili? Siamo parenti lontani."]],
+    aglio: [["AGLIO. Olio e peperoncino ti servono, non l'aglio.", "Aglio? Mi stai preparando una pasta?"], ["Aglio, olio e… cervello, che manca."]]
   }
 };
