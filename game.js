@@ -230,6 +230,22 @@
     if (INF.legacy === undefined) INF.legacy = null;
   }
   function copyObj(o) { return JSON.parse(JSON.stringify(o || {})); }
+  /* giorni diversi: una scheda rimasta aperta dal giorno prima non deve mai rimpiazzare la partita del giorno nuovo */
+  function dayStale() { var q = nowParts(); return q[0] !== P[0] || q[1] !== P[1] || q[2] !== P[2]; }
+  function stateWritable(st) {           // la chiave della partita del giorno si scrive solo se questa scheda e' ancora nel giorno giusto e nessuna scheda piu' nuova l'ha gia' sostituita
+    if (TEST || LOCKED) return true;
+    if (dayStale()) return false;
+    var cur = store(SK + 'state');
+    return !(cur && typeof cur.n === 'number' && cur.n > st.n);
+  }
+  function restoreFromHist() {           // se lo storico ha gia' il risultato di oggi con griglia valida, la partita di oggi e' quella (mai una partita vuota giocabile)
+    if (!PG || D.state.status !== 'playing') return false;
+    ensureShapes();
+    var n = D.state.n, k = D.stats.hist[n], g = D.stats.g[n];
+    if (k === undefined || !Array.isArray(g) || !PG.gridOk(g, D.state.word, k)) return false;
+    D.state.rows = g.slice(); D.state.status = k > 0 ? 'won' : 'lost'; D.state.counted = true;
+    return true;
+  }
   function wordOfDay(n) { var dt = new Date(EPOCH + (n - 1) * 864e5); return solutionFor(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()).word; }
   function ctxP() { return { epoch: EPOCH, wordOf: wordOfDay, evaluate: evaluate, today: N_TODAY, todayDone: D.state.status !== 'playing', ns: TEST ? 'prova' : 'v2', nowIso: isoToday(), valid: function (w) { return !!VALID[w]; } }; }
   function buildH(deep) {       // storico canonico ricostruito dal salvataggio
@@ -321,6 +337,7 @@
       reconcile(st);
       if (goodToday(st) && todayBetter(st, D.state)) adoptToday(D.state, st);
     }
+    restoreFromHist();
     if (D.state.status !== 'playing') { var hk = D.stats.hist[D.state.n]; D.state.counted = hk !== undefined && (D.state.status === 'won' ? hk === D.state.rows.length : hk === 0); }      // il risultato e' gia' nello storico? altrimenti lo registra finish()
     /* 3. modalita' infinita: partite per ID, contatori vecchi, cursore, partita in corso */
     var si = store(SK + 'inf');
@@ -352,6 +369,7 @@
   function flushExt() { if (extDirty && !busy) { extDirty = false; applyExternal(); } }
   function staleCheck() {      // prima di inviare una riga: un'altra scheda e' gia' andata avanti? Allora ci si aggiorna e la riga non parte
     if (LOCKED || !PG) return false;
+    if (MODE === 'daily' && dayStale()) { location.reload(); return true; }       // e' cambiato il giorno: la riga non parte, si riparte dalla partita di oggi
     if (syncStored()) extDirty = true;
     if (!extDirty) return false;
     flushExt(); return true;
@@ -376,7 +394,11 @@
 
   function save() {
     if (syncStored()) extDirty = true;         // mai scrivere sopra cio' che un'altra scheda ha salvato nel frattempo
-    if (MODE === 'daily') { store(SK + 'state', state); store(SK + 'stats', stats); }
+    if (MODE === 'daily') {
+      if (stateWritable(state)) store(SK + 'state', state);
+      else if (!LOCKED && dayStale()) setTimeout(function () { location.reload(); }, 400);      // scheda del giorno prima: si ricarica, senza scrivere sul giorno nuovo
+      store(SK + 'stats', stats);
+    }
     else { INF.state = state; INF.stats = stats; store(SK + 'inf', INF); }
     if (extDirty && !busy) setTimeout(flushExt, 0);
   }
@@ -1347,8 +1369,12 @@
         c.save(); c.globalAlpha = .26; c.drawImage(rc, 0, 0); c.restore();
       }
       c.strokeStyle = line; c.lineWidth = 6; c.beginPath(); (c.roundRect || c.rect).call(c, 28, 28, W - 56, H - 56, 44); c.stroke();
-      var lp = document.querySelector('h1.logo path'), lw = 600, ls = lw / 1050;
-      if (lp && window.Path2D) { c.save(); c.translate((W - lw) / 2, 78); c.scale(ls, ls); c.fillStyle = fg; c.fill(new Path2D(lp.getAttribute('d')), 'evenodd'); c.restore(); }
+      var li = document.querySelector('h1.logo img'), lw = 540;
+      if (li && li.complete && li.naturalWidth) {   // logo a colori; nel tema chiaro lo stesso velo scuro sottile dell'header
+        var lh = Math.round(lw * li.naturalHeight / li.naturalWidth);
+        c.save(); if (document.documentElement.getAttribute('data-theme') !== 'dark') { c.shadowColor = 'rgba(40,20,80,.45)'; c.shadowBlur = 3; c.shadowOffsetY = 1; }
+        c.drawImage(li, (W - lw) / 2, 74, lw, lh); c.restore();
+      }
       if (mimg) c.drawImage(mimg, (W - 330) / 2, 200, 330, 330);
       var nm = TEST ? 'Parlyta prova' : 'Parlyta nº ' + state.n;
       c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fg; c.font = '900 76px ' + disp; c.fillText(nm, W / 2, 620);
@@ -1439,7 +1465,7 @@
       try { syncStored(); } catch (e) { }                  // prima si raccoglie quello che hanno salvato le altre schede
       try { n = mergeProgress(d); }
       catch (e) { return toast(e && e.message === 'ns' ? (TEST ? 'Questo file viene dal gioco ufficiale, non dalla prova' : 'Questo file viene dalla prova, non dal gioco ufficiale') : e && e.message === 'versione' ? 'File di una versione più recente del gioco' : 'File non valido', 3200); }
-      store(SK + 'stats', D.stats); store(SK + 'state', D.state); store(SK + 'inf', INF); store(SK + 'meta', META);
+      store(SK + 'stats', D.stats); if (stateWritable(D.state)) store(SK + 'state', D.state); store(SK + 'inf', INF); store(SK + 'meta', META);
       toast(n.changed ? 'Progressi uniti · serie ' + D.stats.streak : 'Già tutto aggiornato', 2600);
       setTimeout(function () { location.reload(); }, 1300);
     };
@@ -1523,7 +1549,7 @@
   function init() {
     if (LOCKED) document.body.classList.add('locked');
     if (TEST) $('proof').hidden = false;
-    if (PG) { migrate(); ensureShapes(); refreshInf(); evalMedals(); }
+    if (PG) { migrate(); ensureShapes(); if (!LOCKED) restoreFromHist(); refreshInf(); evalMedals(); }
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi

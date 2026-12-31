@@ -281,7 +281,7 @@ html[data-anim="off"] *, html[data-anim="off"] *::before, html[data-anim="off"] 
 .soon-date { font-family: var(--font-display); font-size: clamp(34px, 11vw, 54px); font-weight: var(--title-weight); line-height: 1.2; margin: 0;
   padding: .1em .06em .2em;   /* il testo col gradiente viene ritagliato al box: senza spazio sotto la coda della g si taglia */
   background: var(--title-bg, linear-gradient(90deg, var(--correct), var(--present))); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#soon p { max-width: 28ch; margin: 0 0 14px; color: var(--muted); font-size: 16px; line-height: 1.4; }
+#soon p { max-width: 28ch; text-wrap: balance; margin: 0 0 14px; color: var(--muted); font-size: 16px; line-height: 1.4; }
 .soon-count { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 14px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); }
 .soon-count span { font-family: var(--font-display); font-size: 16px; color: var(--muted); }
 .soon-count b { font-size: clamp(22px, 7vw, 30px); font-weight: 800; font-variant-numeric: tabular-nums; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
@@ -765,7 +765,9 @@ html[data-contrast="1"][data-palette][data-theme] {
 /* ---------- testata: logotipo e mascotte ---------- */
 header { height: 58px; position: relative; --mascot: clamp(42px, 13vw, 50px); }
 header h1.logo { margin: 0; display: grid; place-items: center; background: none; color: var(--fg); -webkit-text-fill-color: currentColor; letter-spacing: 0; font-size: 0; }
-header h1.logo svg { width: clamp(104px, 36vw, 156px); height: auto; display: block; }
+header h1.logo img { width: clamp(104px, 36vw, 156px); height: auto; display: block; user-select: none; -webkit-user-drag: none; }
+/* nel tema chiaro le parti piu' pallide del logo (L, A) hanno un velo scuro sottile; nel tema scuro non serve */
+html:not([data-theme="dark"]) header h1.logo img { filter: drop-shadow(0 0 .6px rgba(40, 20, 80, .55)) drop-shadow(0 1px 1.6px rgba(40, 20, 80, .22)); }
 .mascot:focus { outline: none; }
 .mascot:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
 .mascot { width: var(--mascot); height: var(--mascot); padding: 0; margin-left: 2px; border: 0; background: none; border-radius: 14px; display: grid; place-items: center; cursor: pointer; position: relative; z-index: 3; }
@@ -832,7 +834,7 @@ header.talk h1.logo { opacity: 0; }
   #btn-help { font-size: 26px; }
   header .mascot { position: fixed; top: 8px; left: calc(50% - (var(--mascot) + 16px + var(--logo-w)) / 2); margin: 0; z-index: 7; }
   header h1.logo { margin-left: calc(var(--mascot) + 16px); }
-  header h1.logo svg { width: var(--logo-w); }
+  header h1.logo img { width: var(--logo-w); }
   .bubble { top: 16px; left: calc(50% - (var(--mascot) + 16px + var(--logo-w)) / 2 + var(--mascot) + 10px); right: 16px; min-height: 62px; max-height: 110px; font-size: 17px; padding: 12px 30px; }
   .bubble[data-k="boom"] { padding: 14px 32px; }
 }
@@ -861,7 +863,7 @@ header.talk h1.logo { opacity: 0; }
 }
 @media (min-width: 700px) and (max-width: 899px) and (min-height: 880px) {
   header { height: 84px; --mascot: 66px; }
-  header h1.logo svg { width: 196px; }
+  header h1.logo img { width: 196px; }
   .icon { width: 46px; height: 46px; }
   .bubble { top: 8px; left: calc(8px + 46px + var(--mascot) + 14px); right: 104px; min-height: 52px; max-height: 76px; font-size: 16px; padding: 10px 26px; }
 }
@@ -880,8 +882,8 @@ header.talk h1.logo { opacity: 0; }
   .icon { width: calc(46px * var(--s)); height: calc(46px * var(--s)); }
   .icon svg { width: calc(27px * var(--s)); height: calc(27px * var(--s)); }
   #btn-help { font-size: calc(26px * var(--s)); }
-  header h1.logo { grid-column: 1 / -1; grid-row: 1; justify-self: center; transform: translateX(var(--sx)); margin: calc(22px * var(--s)) 0 calc(14px * var(--s)); }
-  header h1.logo svg { width: calc(340px * var(--s)); }
+  header h1.logo { grid-column: 1 / -1; grid-row: 1; justify-self: center; transform: translateX(var(--sx)); margin: calc(13px * var(--s)) 0 calc(6px * var(--s)); }  /* logo piu' alto di ~17px: margini ridotti, l'altezza della riga resta la stessa */
+  header h1.logo img { width: calc(340px * var(--s)); }
   header.talk h1.logo { opacity: 1; }
   #proof { grid-column: 1 / -1; grid-row: 2; justify-self: center; transform: translateX(var(--sx)); width: calc(440px * var(--s)); max-width: 90%; border-radius: 999px; margin-bottom: calc(6px * var(--s)); font-size: calc(12px * var(--s)); padding: calc(5px * var(--s)) calc(10px * var(--s)); }
   header .mascot { position: relative; top: auto; left: auto; grid-column: 1; grid-row: 3; align-self: center; justify-self: center; margin: 0; width: var(--mascot); height: var(--mascot); z-index: 3; }
@@ -1194,10 +1196,19 @@ html[data-halo="soft"] { --halo-k: .6; --wk: .6; --sweep: none; }
 }
 html[data-halo="off"] #tension { display: none; }
 #tension { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity .8s;
-  --c1: #ffffff; --c2: #9aa6bd; --c3: #e6ebf7; --op: .4; --beat: 5s; --spin: 20s; --w0: 40px; --f: 4s; --d: 8s; --bk: 1; --wm: 1;
+  --c1: #ffffff; --c2: #9aa6bd; --c3: #e6ebf7; --op: .4; --beat: 5s; --spin: 20s; --w0: 40px; --f: 4s; --d: 8s; --bk: 1; --wm: 1; --mk: 72%;
   --w: calc(var(--w0) * var(--wk) * var(--wm));
-  -webkit-mask-image: radial-gradient(ellipse closest-side at 50% 50%, transparent 72%, #000 97%); mask-image: radial-gradient(ellipse closest-side at 50% 50%, transparent 72%, #000 97%); }
+  -webkit-mask-image: radial-gradient(ellipse closest-side at 50% 50%, transparent var(--mk), #000 97%); mask-image: radial-gradient(ellipse closest-side at 50% 50%, transparent var(--mk), #000 97%); }
 html[data-phase] #tension { opacity: calc(var(--op) * var(--halo-k)); }
+/* bordo luminoso: riga sottile e piu' intensa proprio sul bordo (circa 1-1,5 mm su telefono = 7 px, 2-3 mm su PC = 10 px), poi sfuma nell'alone.
+   Indipendente dall'opacita' dell'alone (che parte leggera e cresce): cosi' il contorno si vede subito, ma solo il contorno. */
+#rim { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .8s; --rim: 7px; --rim-a: 45%; --c1: #ffffff;
+  box-shadow: inset 0 0 calc(var(--rim) * 1.15) calc(var(--rim) * .2) color-mix(in srgb, var(--c1) var(--rim-a), transparent), inset 0 0 calc(var(--rim) * .3) 0 color-mix(in srgb, var(--c1) var(--rim-a), transparent); }
+html[data-phase] #rim { opacity: calc(.55 + .45 * var(--halo-k)); }
+html[data-halo="off"] #rim { display: none; }
+html[data-halo="full"] #rim { --rim: 10px; }
+@media (min-width: 900px) and (min-height: 700px) { html[data-halo="auto"] #rim { --rim: 10px; } }
+
 /* strato 1: colore principale che batte */
 #tension::before { content: ""; position: absolute; inset: 0; animation: halobeat calc(var(--beat) * var(--bk)) ease-in-out infinite;
   box-shadow: inset 0 0 var(--w) calc(var(--w) * .14) color-mix(in srgb, var(--c1) 75%, transparent), inset 0 0 calc(var(--w) * 2.6) calc(var(--w) * .3) color-mix(in srgb, var(--c2) 40%, transparent); }
@@ -1217,13 +1228,13 @@ html[data-phase] #tension { opacity: calc(var(--op) * var(--halo-k)); }
 @keyframes halospin { to { transform: rotate(360deg); } }
 @keyframes haloflick { 0% { opacity: .9; } 7% { opacity: .35; } 11% { opacity: 1; } 19% { opacity: .5; } 23% { opacity: .85; } 31% { opacity: .3; } 36% { opacity: .95; } 48% { opacity: .55; } 52% { opacity: 1; } 63% { opacity: .4; } 70% { opacity: .9; } 81% { opacity: .5; } 88% { opacity: 1; } 94% { opacity: .6; } 100% { opacity: .9; } }
 @keyframes haloflash { 0% { opacity: calc(var(--op) * var(--halo-k) + .4); } 100% { opacity: calc(var(--op) * var(--halo-k)); } }
-html[data-phase="1"] #tension { --c1: #ffffff; --c2: #9aa6bd; --c3: #e6ebf7; --op: .42; --beat: 5.2s; --spin: 24s; --w0: 40px; --f: 4.2s; --d: 8s; }
-html[data-phase="1"][data-theme="light"] #tension { --c1: #8793ab; --c2: #bcc5d8; --c3: #6a768f; --op: .5; }
-html[data-phase="2"] #tension { --c1: #38bdf8; --c2: #8be8ff; --c3: #e8fbff; --op: .55; --beat: 4s; --spin: 16s; --w0: 48px; --f: 3.2s; --d: 6.5s; }
-html[data-phase="3"] #tension { --c1: #ffd60a; --c2: #ff9f00; --c3: #fff6b0; --op: .64; --beat: 3.1s; --spin: 12s; --w0: 56px; --f: 2.5s; --d: 5.2s; }
-html[data-phase="4"] #tension { --c1: #ff3b2f; --c2: #ff8a00; --c3: #ffd27a; --op: .76; --beat: 2.2s; --spin: 8.5s; --w0: 66px; --f: 1.8s; --d: 4.2s; }
-html[data-phase="5"] #tension { --c1: #8b3dff; --c2: #ff4fb8; --c3: #ffc8f2; --op: .88; --beat: 1.5s; --spin: 6s; --w0: 78px; --f: 1.25s; --d: 3.2s; }
-html[data-phase="6"] #tension { --c1: #ffb3ea; --c2: #9be6ff; --c3: #fff8f0; --op: 1; --beat: .8s; --spin: 2.8s; --w0: 88px; --f: .7s; --d: 1.7s; }
+html[data-phase="1"] #tension, html[data-phase="1"] #rim { --rim-a: 45%; --c1: #ffffff; --c2: #9aa6bd; --c3: #e6ebf7; --op: 0.17; --beat: 5.2s; --spin: 24s; --w0: 24px; --mk: 89%; --mk: 89%; --mk: 90%; --f: 4.2s; --d: 8s; }
+html[data-phase="1"][data-theme="light"] #tension, html[data-phase="1"][data-theme="light"] #rim { --c1: #8793ab; --c2: #bcc5d8; --c3: #6a768f; --op: 0.22; }
+html[data-phase="2"] #tension, html[data-phase="2"] #rim { --rim-a: 52%; --c1: #38bdf8; --c2: #8be8ff; --c3: #e8fbff; --op: 0.26; --beat: 4s; --spin: 16s; --w0: 30px; --mk: 86%; --mk: 86%; --mk: 86%; --f: 3.2s; --d: 6.5s; }
+html[data-phase="3"] #tension, html[data-phase="3"] #rim { --rim-a: 60%; --c1: #ffd60a; --c2: #ff9f00; --c3: #fff6b0; --op: 0.4; --beat: 3.1s; --spin: 12s; --w0: 40px; --mk: 82%; --mk: 82%; --mk: 82%; --f: 2.5s; --d: 5.2s; }
+html[data-phase="4"] #tension, html[data-phase="4"] #rim { --rim-a: 68%; --c1: #ff3b2f; --c2: #ff8a00; --c3: #ffd27a; --op: 0.64; --beat: 2.2s; --spin: 8.5s; --w0: 54px; --mk: 78%; --mk: 78%; --mk: 78%; --f: 1.8s; --d: 4.2s; }
+html[data-phase="5"] #tension, html[data-phase="5"] #rim { --rim-a: 78%; --c1: #8b3dff; --c2: #ff4fb8; --c3: #ffc8f2; --op: 0.82; --beat: 1.5s; --spin: 6s; --w0: 68px; --mk: 74%; --mk: 74%; --mk: 74%; --f: 1.25s; --d: 3.2s; }
+html[data-phase="6"] #tension, html[data-phase="6"] #rim { --rim-a: 90%; --c1: #ffb3ea; --c2: #9be6ff; --c3: #fff8f0; --op: 1; --beat: .8s; --spin: 2.8s; --w0: 88px; --mk: 72%; --mk: 72%; --mk: 72%; --f: .7s; --d: 1.7s; }
 /* ultimo tentativo: bordi multicolore, tipo opale (riflessi perlacei) con TUTTI i colori delle fasi e del peperoncino:
    bianco, azzurro, blu, rosso, giallo, viola, verde. Tre strati con i colori assegnati ai lati in modo diverso, che sfumano uno nell'altro. */
 html[data-phase="6"] #tension { --k-w: #ffffff; --k-az: #58c6ff; --k-bl: #4b6bff; --k-re: #ff4d66; --k-ye: #ffd84a; --k-vi: #a56cff; --k-gr: #45e08c; }
@@ -1246,6 +1257,7 @@ html[data-phase="6"] #tension i {
               inset calc(var(--w) * -.9) 0 var(--w) calc(var(--w) * -.62) var(--h3), inset 0 calc(var(--w) * -.9) var(--w) calc(var(--w) * -.62) var(--h4); }
 html[data-phase="6"] #tension::after {
   background: conic-gradient(from 0deg, transparent 0 30%, color-mix(in srgb, var(--k-re) 50%, transparent) 38%, color-mix(in srgb, var(--k-ye) 52%, transparent) 45%, color-mix(in srgb, var(--k-gr) 52%, transparent) 52%, color-mix(in srgb, var(--k-az) 52%, transparent) 59%, color-mix(in srgb, var(--k-bl) 52%, transparent) 66%, color-mix(in srgb, var(--k-vi) 52%, transparent) 73%, rgb(255 255 255 / .34) 79%, color-mix(in srgb, var(--k-re) 45%, transparent) 85%, transparent 93%); }
+html[data-phase="1"] #tension::after, html[data-phase="2"] #tension::after { display: none; }      /* il fascio rotante compare solo dalla fase 3: l'inizio resta sobrio */
 /* lettere giuste nell'ultima riga: il battito accelera; con una sola mancante l'accento diventa il colore della vittoria */
 html[data-heat="1"] #tension { --bk: .85; --wm: 1.1; }
 html[data-heat="2"] #tension { --bk: .7; --wm: 1.22; --c3: color-mix(in srgb, var(--correct-bg, var(--correct, #6ee7a0)) 65%, #fff); }

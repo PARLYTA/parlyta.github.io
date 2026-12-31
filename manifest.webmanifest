@@ -1,7 +1,7 @@
 {
  "name": "PARLYTA",
  "short_name": "PARLYTA",
- "description": "La parola italiana del giorno, in sei tentativi.",
+ "description": "Sei tentativi, una parola, un po’ di peperoncino.",
  "lang": "it",
  "start_url": "./",
  "scope": "./",

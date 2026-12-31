@@ -370,7 +370,8 @@
     }
     if (d.v === 1) { if (d.hist && typeof d.hist === 'object') Object.keys(d.hist).forEach(function (key) { putDay(+key, +d.hist[key], null); }); }
     else if (d.daily && typeof d.daily === 'object') Object.keys(d.daily).forEach(function (key) { var v = d.daily[key]; if (v && typeof v === 'object') putDay(+key, v.k, v.r, v.t, true); });
-    if (d.today && typeof d.today === 'object' && Array.isArray(d.today.r) && typeof d.today.w === 'string' && typeof d.today.s === 'string' && isInt(d.today.n, -100000, maxN)) F.today = { n: d.today.n, w: d.today.w, r: d.today.r.slice(0, TRIES), s: d.today.s };
+    if (d.today && typeof d.today === 'object' && Array.isArray(d.today.r) && d.today.r.length <= TRIES && typeof d.today.w === 'string' && typeof d.today.s === 'string' && isInt(d.today.n, minN, maxN)
+        && (!ctx.valid || ctx.valid(d.today.w)) && wordsGood(d.today.r)) F.today = { n: d.today.n, w: d.today.w, r: d.today.r.slice(0, TRIES), s: d.today.s };      // anche la griglia di oggi: righe nel dizionario, al massimo 6
     var inf = d.inf;
     if (inf && typeof inf === 'object') {
       var lg = d.v === 1 ? inf : inf.legacy;
