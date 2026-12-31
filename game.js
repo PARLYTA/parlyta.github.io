@@ -147,12 +147,28 @@
     return out;
   }
   var baseState = function (e) { return e === 'x' ? 'p' : e; };
+  var plainState = function (e) { return e === 'x' ? 'a' : e; };      // suono e reazione della mascotte: la mezza tessera conta come assente
+  /* partita coerente con la parola: vittoria alla prima riga giusta (dopo non si gioca piu'), sconfitta a sei righe sbagliate.
+     Ripara gli stati lasciati da una ricarica durante la rivelazione (versioni precedenti); copia di sicurezza prima di toccare */
+  function reconcile(st) {
+    if (!st || !Array.isArray(st.rows) || typeof st.word !== 'string') return st;
+    var i = st.rows.indexOf(st.word), want = null, rows = st.rows;
+    if (i >= 0) { want = 'won'; rows = rows.slice(0, i + 1); }
+    else if (rows.length >= TRIES) { want = 'lost'; rows = rows.slice(0, TRIES); }
+    if (!want || (st.status === want && rows.length === st.rows.length)) return st;
+    try { if (localStorage.getItem(SK + 'backup3') === null) localStorage.setItem(SK + 'backup3', JSON.stringify({ at: new Date().toISOString(), state: st })); } catch (e) { }
+    if (rows.length !== st.rows.length || (st.status !== 'playing' && st.status !== want)) st.counted = false;      // da registrare di nuovo con l'esito giusto
+    st.rows = rows; st.status = want;
+    return st;
+  }
 
   /* ---------- stato ---------- */
   var settings = store('parlyta:settings') || {};
   if (settings.theme === undefined && settings.dark !== undefined) settings.theme = settings.dark ? 'dark' : 'light';
   var state = store(SK + 'state');
   if (!state || state.n !== N_TODAY || state.word !== SOL.word) state = { n: N_TODAY, word: SOL.word, rows: [], status: 'playing', counted: false };
+  else if (!Array.isArray(state.rows)) state.rows = [];
+  reconcile(state);
   var stats = store(SK + 'stats') || { played: 0, wins: 0, streak: 0, max: 0, lastWin: 0, dist: [0, 0, 0, 0, 0, 0] };
   if (!stats.hist || typeof stats.hist !== 'object') stats.hist = {};   // giorno -> tentativi usati (1..6), 0 = persa
   function recompute(st) {
@@ -175,6 +191,7 @@
   var MODE = 'daily', dateChanged = false;
   var INF = store(SK + 'inf');
   if (!INF || !INF.seed) INF = { seed: (Math.random() * 4294967296) >>> 0, i: 0, k: 0, state: null, stats: { played: 0, wins: 0, streak: 0, max: 0, dist: [0, 0, 0, 0, 0, 0] } };
+  if (INF.state) reconcile(INF.state);
   /* ---------- progressi: storico canonico, migrazione, XP, livelli, medaglie (logica in progress.js, configurazione in data/config.js) ---------- */
   var PG = window.PARLYTA_PROG || null, XCFG = window.PARLYTA_CFG || { flags: {} };
   function on(f) { return !!PG && !!(XCFG.flags && XCFG.flags[f]); }
@@ -214,7 +231,7 @@
   }
   function copyObj(o) { return JSON.parse(JSON.stringify(o || {})); }
   function wordOfDay(n) { var dt = new Date(EPOCH + (n - 1) * 864e5); return solutionFor(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()).word; }
-  function ctxP() { return { epoch: EPOCH, wordOf: wordOfDay, evaluate: evaluate, today: N_TODAY, todayDone: D.state.status !== 'playing', ns: TEST ? 'prova' : 'v2' }; }
+  function ctxP() { return { epoch: EPOCH, wordOf: wordOfDay, evaluate: evaluate, today: N_TODAY, todayDone: D.state.status !== 'playing', ns: TEST ? 'prova' : 'v2', nowIso: isoToday(), valid: function (w) { return !!VALID[w]; } }; }
   function buildH(deep) {       // storico canonico ricostruito dal salvataggio
     var H = PG.emptyHistory(), hist = D.stats.hist || {}, gr = D.stats.g || {};
     var tm = D.stats.t || {};
@@ -233,7 +250,7 @@
     if (!on('medals')) return [];
     var ms = PG.medalStatus(buildH(), ctxP()), d = isoToday();
     ms.newly.forEach(function (id) { META.medals[id] = d; });
-    if (ms.newly.length) store(SK + 'meta', META);
+    if (ms.newly.length) putMeta();
     return ms.newly;
   }
   function xpNow() { return on('xp') ? PG.xpOf(buildH()).xp : 0; }
@@ -245,7 +262,7 @@
   }
   function bumpCounter(key) {    // contatori delle reazioni del peperoncino (obiettivi segreti): conta, salva, sblocca
     if (!on('medals') || !PG) return;
-    META.counters[key] = (META.counters[key] || 0) + 1; store(SK + 'meta', META);
+    META.counters[key] = (META.counters[key] || 0) + 1; putMeta();
     var ids = evalMedals(); if (ids.length) setTimeout(function () { SND.chime(); toastLines(medalLines(ids), 3200); }, 600);
   }
   window.__parlytaBump = function (k) { bumpCounter(k); };
@@ -272,9 +289,96 @@
     store(SK + 'inf', INF);
   }
 
+  /* ---------- piu' schede dello stesso browser ----------
+     Prima di scrivere si rilegge il salvataggio e lo si unisce a cio' che c'e' in memoria con le stesse regole dell'importazione
+     (risultato migliore del giorno, partite infinite per ID, medaglia piu' antica, contatore piu' alto): una scheda rimasta indietro
+     non cancella mai i progressi fatti in un'altra. Se cambia la partita che si sta guardando, la scheda si aggiorna. */
+  var extDirty = false;
+  function sigVis() { return MODE + '|' + state.word + '|' + state.status + '|' + state.rows.join(','); }
+  function adoptToday(dst, src) { dst.rows = src.rows.slice(); dst.status = src.status; dst.counted = !!src.counted; }
+  function todayBetter(a, b) { return PG.todayCmp({ s: a.status, rows: a.rows }, { s: b.status, rows: b.rows }) > 0; }
+  function goodToday(t) { return !!t && typeof t.word === 'string' && Array.isArray(t.rows) && PG.todayOk({ n: t.n, w: t.word, r: t.rows, s: t.status }, t.word, t.n); }
+  function syncStored() {       // vero se la partita visibile e' cambiata
+    if (LOCKED || !PG) return false;
+    var before = sigVis(), chInf = false, i;
+    ensureShapes();
+    /* 1. storico del giorno: per ogni giorno il record migliore */
+    var ss = store(SK + 'stats');
+    if (ss && ss.hist && typeof ss.hist === 'object') {
+      var sg = ss.g && typeof ss.g === 'object' ? ss.g : {}, stt = ss.t && typeof ss.t === 'object' ? ss.t : {}, chD = false;
+      Object.keys(ss.hist).forEach(function (key) {
+        var n = +key, k = ss.hist[key];
+        if (!(n >= -100000 && n <= N_TODAY + 1) || n !== Math.floor(n) || typeof k !== 'number' || k < 0 || k > TRIES || k !== Math.floor(k)) return;
+        var rec = { k: k, r: Array.isArray(sg[key]) && PG.gridOk(sg[key], wordOfDay(n), k) ? sg[key].slice() : null }; if (typeof stt[key] === 'number') rec.t = stt[key];
+        var m = D.stats.hist[key] === undefined ? null : { k: D.stats.hist[key], r: Array.isArray(D.stats.g[key]) ? D.stats.g[key] : null }; if (m && typeof D.stats.t[key] === 'number') m.t = D.stats.t[key];
+        if (!m || PG.recCmp(rec, m) > 0) { D.stats.hist[key] = rec.k; if (rec.r) D.stats.g[key] = rec.r; if (rec.t !== undefined) D.stats.t[key] = rec.t; else delete D.stats.t[key]; chD = true; }
+      });
+      if (chD) recompute(D.stats);
+    }
+    /* 2. partita di oggi (parola del giorno) */
+    var st = store(SK + 'state');
+    if (st && st.n === D.state.n && st.word === D.state.word && Array.isArray(st.rows)) {
+      reconcile(st);
+      if (goodToday(st) && todayBetter(st, D.state)) adoptToday(D.state, st);
+    }
+    if (D.state.status !== 'playing') { var hk = D.stats.hist[D.state.n]; D.state.counted = hk !== undefined && (D.state.status === 'won' ? hk === D.state.rows.length : hk === 0); }      // il risultato e' gia' nello storico? altrimenti lo registra finish()
+    /* 3. modalita' infinita: partite per ID, contatori vecchi, cursore, partita in corso */
+    var si = store(SK + 'inf');
+    if (si && typeof si === 'object') {
+      if (si.games && typeof si.games === 'object') Object.keys(si.games).forEach(function (id) {
+        var g = si.games[id];
+        if (!g || typeof g !== 'object' || g.id !== id || typeof g.w !== 'string' || typeof g.d !== 'string' || typeof g.k !== 'number' || g.k < 0 || g.k > TRIES || !PG.gridOk(g.r, g.w, g.k)) return;
+        if (!INF.games[id] || PG.recCmp(g, INF.games[id]) > 0) { INF.games[id] = g; chInf = true; }
+      });
+      if (si.legacy && typeof si.legacy === 'object' && (!INF.legacy || si.legacy.played > INF.legacy.played)) { INF.legacy = si.legacy; chInf = true; }
+      var sk = si.k || 0, mk = INF.k || 0;
+      if (si.seed && sk > mk && si.state) { INF.seed = si.seed; INF.i = si.i || 0; INF.k = sk; infOrder = null; reconcile(si.state); INF.state = si.state; chInf = true; }      // un'altra scheda e' andata avanti
+      else if (si.state && INF.state && si.state.id === INF.state.id && si.seed === INF.seed) {
+        reconcile(si.state);
+        if (goodToday({ n: si.state.n, word: si.state.word, rows: si.state.rows, status: si.state.status }) && todayBetter(si.state, INF.state)) { adoptToday(INF.state, si.state); chInf = true; }
+      }
+      if (INF.state && INF.state.status !== 'playing' && INF.state.id) INF.state.counted = !!INF.games[INF.state.id];
+      if (MODE === 'inf') { state = INF.state; stats = INF.stats; SOL = { word: state.word }; }
+    }
+    if (chInf) refreshInf();
+    /* 4. medaglie (la piu' antica) e contatori (il piu' alto) */
+    var sm = store(SK + 'meta');
+    if (sm && typeof sm === 'object') {
+      if (sm.medals && typeof sm.medals === 'object') Object.keys(sm.medals).forEach(function (id) { if (medalById(id) && typeof sm.medals[id] === 'string' && (!META.medals[id] || sm.medals[id] < META.medals[id])) META.medals[id] = sm.medals[id]; });
+      if (sm.counters && typeof sm.counters === 'object') PG.COUNTER_KEYS.forEach(function (k) { if (typeof sm.counters[k] === 'number' && sm.counters[k] > (META.counters[k] || 0)) META.counters[k] = sm.counters[k]; });
+    }
+    return sigVis() !== before;
+  }
+  function flushExt() { if (extDirty && !busy) { extDirty = false; applyExternal(); } }
+  function staleCheck() {      // prima di inviare una riga: un'altra scheda e' gia' andata avanti? Allora ci si aggiorna e la riga non parte
+    if (LOCKED || !PG) return false;
+    if (syncStored()) extDirty = true;
+    if (!extDirty) return false;
+    flushExt(); return true;
+  }
+  function applyExternal() {
+    var keep = cur.slice();
+    hideBubble(); stopRain(); resetBoard(); restoreGame(); modeUI(); updateStreak();
+    if (state.status === 'playing') { cur = keep.slice(0, LEN); paintRow(state.rows.length, cur); markCursor(); }
+    else {
+      finish(state.status === 'won', state.rows.length - 1, true);
+      if (MODE === 'daily' && !anyOpen()) setTimeout(openStats, 300);
+    }
+    save();
+    toast('Partita aggiornata in un\u2019altra scheda', 2800);
+  }
+  function putMeta() { if (!LOCKED && PG && syncStored()) extDirty = true; store(SK + 'meta', META); }
+  window.addEventListener('storage', function (e) {
+    if (LOCKED || !PG || (e.key && e.key.indexOf(SK) !== 0) || e.key === SK + 'backup1' || e.key === SK + 'backup2' || e.key === SK + 'backup3') return;
+    if (syncStored()) extDirty = true;
+    flushExt();
+  });
+
   function save() {
+    if (syncStored()) extDirty = true;         // mai scrivere sopra cio' che un'altra scheda ha salvato nel frattempo
     if (MODE === 'daily') { store(SK + 'state', state); store(SK + 'stats', stats); }
     else { INF.state = state; INF.stats = stats; store(SK + 'inf', INF); }
+    if (extDirty && !busy) setTimeout(flushExt, 0);
   }
 
   /* ---------- aspetto ---------- */
@@ -363,7 +467,7 @@
   function accentTip(ev) {
     if (ev.indexOf('x') < 0) return;
     var seen = false; try { seen = !!localStorage.getItem('parlyta:accent-tip'); localStorage.setItem('parlyta:accent-tip', '1'); } catch (e) { }
-    if (!seen) toast("Metà e metà: la vocale è giusta, ma con l'accento (à è ì ò ù)", 4200);
+    if (!seen) toast("Metà e metà: vocale con l'accento (à è ì ò ù), forse altrove", 4200);
   }
 
   /* ---------- griglia e tastiera ---------- */
@@ -397,7 +501,7 @@
     });
   }
   function tilesOf(r) { return rowEls[r].querySelectorAll('.tile'); }
-  var SRTXT = { c: 'giusta, al posto giusto', p: 'presente, ma in un altro posto', a: 'assente', x: "vocale giusta, ma con l'accento" };
+  var SRTXT = { c: 'giusta, al posto giusto', p: 'presente, ma in un altro posto', a: 'assente', x: "vocale presente ma con l'accento, forse in un altro posto" };
   function setTileLabel(t, r, i, letter, ev) {
     t.setAttribute('aria-label', 'Tentativo ' + (r + 1) + ', lettera ' + (i + 1) + ': ' + (letter ? letter.toUpperCase() + (ev ? ', ' + SRTXT[ev] : '') : 'vuota'));
   }
@@ -522,17 +626,19 @@
     var r = state.rows.length, guess = cur.join('');
     if (cur.length < LEN) { nope(r); return say(line(Q.corta, 'corta') || 'Lettere insufficienti'); }
     if (!VALID[guess]) { nope(r); return say(line(Q.inesistente, 'inesistente') || 'Parola non presente nel dizionario'); }
-    var ev = evaluate(guess, SOL.word), evV = accentView(ev, guess);
-    state.rows.push(guess); cur = []; save(); markCursor();
+    if (staleCheck()) return;           // un'altra scheda ha fatto avanzare la partita: si riparte da quella
+    var ev = evaluate(guess, SOL.word), evV = accentView(ev, guess), won = guess === SOL.word;
+    state.rows.push(guess); cur = [];
+    if (won) state.status = 'won'; else if (state.rows.length >= TRIES) state.status = 'lost';
+    var news = state.status !== 'playing' ? settle(won) : null;     // l'esito si decide e si registra adesso: la rivelazione e' solo grafica, ricaricare non cambia nulla
+    save(); markCursor();
     reveal(r, guess, evV, function () {
       noteKeys(guess, evV); paintKeys();
       say_sr('Tentativo ' + (r + 1) + ': ' + chars(guess).map(function (ch, q) { return ch.toUpperCase() + ' ' + SRTXT[evV[q]]; }).join('; ') + '.');
       accentTip(evV);
-      var won = guess === SOL.word;
       if (!won && ev.filter(function (e) { return e === 'c'; }).length === LEN - 1) SND.near();
       setMascot(mascotFor(ev, TRIES - state.rows.length));
       if (!won) rowEffect(r, ev);
-      if (won) state.status = 'won'; else if (state.rows.length >= TRIES) state.status = 'lost';
       updateHeat(r); setTension();
       var mid = mascotId;
       if (state.status === 'won') say(line(QM[winKey(state.rows.length)], 'vittoria'), 2200);
@@ -540,8 +646,9 @@
       else if (eggWordQuip(guess) || eggWallMaybe()) { }     // easter egg: battuta sulla parola giocata, o (rarissima) la quarta parete
       else if (TRIES - state.rows.length === 1 && Math.random() < .65) say(line(Q.ultima, 'ultima'), 3400);   // dopo il quinto tentativo: "ultima chance" al posto della reazione (65%)
       else say(reactionLine(ev, mid), 2800);
-      if (state.status !== 'playing') finish(won, r);
+      if (state.status !== 'playing') finish(won, r, false, news);
       markCursor(); save();
+      flushExt();
     });
   }
   function nope(r) {
@@ -561,7 +668,7 @@
       if (tense && i === LEN - 1) setTimeout(function () { tiles[i].classList.add('hold'); buzz([28, 70, 28]); }, OFF[i] - 430);   // l'ultima tessera trema prima di girarsi
       setTimeout(function () { tiles[i].classList.remove('hold'); tiles[i].classList.add('reveal', 'r-' + CLS[baseState(ev[i])]); }, OFF[i]);   // inizia il giro
       setTimeout(function () {                                                                                                      // a meta' giro cambia colore
-        tiles[i].setAttribute('data-s', CLS[ev[i]]); setTileLabel(tiles[i], r, i, L[i], ev[i]); SND.tile(baseState(ev[i]), i); tickMascot(baseState(ev[i]));
+        tiles[i].setAttribute('data-s', CLS[ev[i]]); setTileLabel(tiles[i], r, i, L[i], ev[i]); SND.tile(plainState(ev[i]), i); tickMascot(plainState(ev[i]));
         if (ev[i] === 'c') { fxBurst(tiles[i], cssVar('--correct-bg', '') || cssVar('--correct', '#ff3d6e'), 8, 1); buzz(12); }
         else if (ev[i] === 'p') fxBurst(tiles[i], cssVar('--present-bg', '') || cssVar('--present', '#fbbf24'), 3, .7);
         else if (ev[i] === 'x') fxBurst(tiles[i], cssVar('--present-bg', '') || cssVar('--present', '#fbbf24'), 4, .8);
@@ -576,14 +683,18 @@
 
   /* ---------- fine partita ---------- */
   var MILES = [3, 7, 14, 30, 50, 100];
-  function finish(won, r, quiet) {
-    var newDay = 0, news = { level: null, medals: [] };
+  function settle(won) {        // registra l'esito (storico, XP, medaglie): una sola volta per partita, senza nessuna parte grafica
+    var news = { level: null, medals: [], newDay: 0 };
     if (!state.counted) {
       var lv0 = on('xp') ? PG.levelOf(xpNow()) : null;
       state.counted = true;
       if (MODE === 'daily') {
-        stats.hist[state.n] = won ? state.rows.length : 0;
-        if (PG) { ensureShapes(); stats.g[state.n] = state.rows.slice(); stats.t[state.n] = nowMinute(); }          // griglia, risultato e ora di fine dello stesso giorno restano insieme
+        var kk = won ? state.rows.length : 0;
+        if (PG) {       // griglia, risultato e ora di fine dello stesso giorno restano insieme; un risultato migliore gia' registrato non si peggiora
+          ensureShapes();
+          var old = stats.hist[state.n] === undefined ? null : { k: stats.hist[state.n], r: Array.isArray(stats.g[state.n]) ? stats.g[state.n] : null };
+          if (!old || PG.recCmp({ k: kk, r: state.rows.slice() }, old) >= 0) { stats.hist[state.n] = kk; stats.g[state.n] = state.rows.slice(); stats.t[state.n] = nowMinute(); }
+        } else stats.hist[state.n] = kk;
         recompute(stats);
       }
       else if (PG) {     // infinita: ogni partita ha un ID e resta nello storico; le statistiche si ricavano da li'
@@ -598,8 +709,13 @@
       }
       if (lv0) { var lv1 = PG.levelOf(xpNow()); if (lv1.index > lv0.index || lv1.stars > lv0.stars) news.level = lv1; }
       news.medals = evalMedals();
-      if (won && MODE === 'daily' && !quiet) newDay = stats.streak;
+      if (won && MODE === 'daily') news.newDay = stats.streak;
     }
+    return news;
+  }
+  function finish(won, r, quiet, news) {
+    news = news || settle(won);
+    var newDay = quiet ? 0 : news.newDay;
     updateOver(); updateStreak(newDay > 0);
     if (quiet) return;
     var lines = [];                       // una sola celebrazione coordinata: serie, nuovo livello, medaglie
@@ -1320,6 +1436,7 @@
       var d, n;
       try { d = JSON.parse(String(fr.result)); } catch (e) { return toast('File non valido', 2600); }
       try { var raw = {}; ['state', 'stats', 'inf', 'meta'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; }); localStorage.setItem(SK + 'backup2', JSON.stringify({ at: new Date().toISOString(), raw: raw })); } catch (e) { }   // copia di sicurezza prima di unire
+      try { syncStored(); } catch (e) { }                  // prima si raccoglie quello che hanno salvato le altre schede
       try { n = mergeProgress(d); }
       catch (e) { return toast(e && e.message === 'ns' ? (TEST ? 'Questo file viene dal gioco ufficiale, non dalla prova' : 'Questo file viene dalla prova, non dal gioco ufficiale') : e && e.message === 'versione' ? 'File di una versione più recente del gioco' : 'File non valido', 3200); }
       store(SK + 'stats', D.stats); store(SK + 'state', D.state); store(SK + 'inf', INF); store(SK + 'meta', META);
@@ -1369,10 +1486,12 @@
     if ((MODE === 'daily' ? state : D.state).status === 'playing') { toast('Prima la parola del giorno', 2200); return; }   // l'infinita si sblocca solo dopo la parola del giorno
     hideAll();
     if (MODE === 'daily') D = { state: state, stats: stats, sol: SOL };
+    syncStored();
     if (!INF.state || (!resume && INF.state.status !== 'playing')) newInfWord();
     MODE = 'inf'; state = INF.state; stats = INF.stats; SOL = { word: state.word };
     store(SK + 'mode', { m: 'inf', n: N_TODAY });
     switchBoard();
+    if (state.status !== 'playing' && !state.counted) { finish(state.status === 'won', state.rows.length - 1, true); save(); }
     if (!resume) say(pick(Q.infinita), 2600);
   }
   function enterDaily() {
@@ -1414,7 +1533,7 @@
     setTimeout(function () { ['victory', 'happy', 'grimace', 'furious', 'defeat'].forEach(function (n) { new Image().src = 'img/' + n + '.webp'; }); }, 900);
     var sm = store(SK + 'mode'), resumeInf = false;
     if (state.status !== 'playing') {
-      finish(state.status === 'won', state.rows.length - 1, true);
+      finish(state.status === 'won', state.rows.length - 1, true); if (!LOCKED) save();
       resumeInf = !LOCKED && sm && sm.m === 'inf' && sm.n === N_TODAY && INF.state;     // si era rimasti nella modalità infinita
       if (resumeInf) enterInfinite(true); else setTimeout(openStats, 400);
     }

@@ -18,6 +18,19 @@
   function C(path, fb) { var o = CFG, p = path.split('.'); for (var i = 0; i < p.length; i++) { if (!o || o[p[i]] === undefined) return fb; o = o[p[i]]; } return o; }
   function nkeys(o) { return Object.keys(o || {}).map(Number).sort(function (a, b) { return a - b; }); }
   function isInt(x, lo, hi) { return typeof x === 'number' && isFinite(x) && x === Math.floor(x) && x >= lo && x <= hi; }
+  function isoReal(s) {         // data ISO che esiste davvero nel calendario (niente 2027-99-99, 2027-02-30)
+    if (typeof s !== 'string' || !ISO_RE.test(s)) return false;
+    var y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10), t = new Date(Date.UTC(y, m - 1, d));
+    return y >= 2000 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  function isoNext(s) { var t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) + 864e5); return t.toISOString().slice(0, 10); }
+  /* contatori vecchi dell'infinita: devono essere possibili (vinte <= giocate, la distribuzione somma alle vittorie, la serie non supera le vittorie) */
+  function legacyOk(lg) {
+    if (!lg || typeof lg !== 'object' || !Array.isArray(lg.dist) || lg.dist.length !== 6) return false;
+    if (!lg.dist.every(function (x) { return isInt(+x, 0, 1e6); }) || !isInt(+lg.played, 0, 1e6) || !isInt(+lg.wins, 0, 1e6) || !isInt(+lg.max || 0, 0, 1e6)) return false;
+    var sum = lg.dist.reduce(function (a, b) { return a + (+b); }, 0);
+    return +lg.wins <= +lg.played && sum === +lg.wins && (+lg.max || 0) <= +lg.wins;
+  }
 
   var COUNTER_KEYS = ['mad', 'idle', 'wall', 'quip'];
   function emptyCounters() { var c = {}; COUNTER_KEYS.forEach(function (k) { c[k] = 0; }); return c; }
@@ -343,30 +356,35 @@
     if (d.v !== 1 && d.v !== 2) throw new Error(isInt(d.v, 3, 1000) ? 'versione' : 'formato');
     if (d.ns !== ctx.ns) throw new Error('ns');
     var F = { daily: {}, today: null, inf: {}, infLegacy: null, medals: {}, counters: emptyCounters(), v: d.v };
-    var maxN = ctx.today + 1, count = 0;
-    function putDay(n, k, r, t) {
-      if (!isInt(n, -100000, maxN) || !isInt(k, 0, TRIES)) return;
+    var maxN = ctx.today + 1, minN = ctx.ns === 'prova' ? -100000 : 1, count = 0;       // nel gioco ufficiale non esistono giorni prima del n° 1 (la prova usa i negativi)
+    var maxIso = typeof ctx.nowIso === 'string' && isoReal(ctx.nowIso) ? isoNext(ctx.nowIso) : null;      // niente date nel futuro (un giorno di tolleranza)
+    function isoGood(x) { return isoReal(x) && (!maxIso || x <= maxIso); }
+    function wordsGood(rows) { return !ctx.valid || rows.every(function (g) { return ctx.valid(g); }); }      // ogni riga di una griglia e' una parola del dizionario
+    function putDay(n, k, r, t, strict) {
+      if (!isInt(n, minN, maxN) || !isInt(k, 0, TRIES)) return;
       if (++count > MAX_DAYS) return;
-      var w = ctx.wordOf(n), rr = (Array.isArray(r) && gridOk(r, w, k)) ? r.slice() : null;
-      var rec = { k: k, r: rr }; if (isInt(t, 0, 1439)) rec.t = t;
+      var w = ctx.wordOf(n), has = r !== undefined && r !== null;
+      if (has && !(gridOk(r, w, k) && wordsGood(r))) { if (strict) return; has = false; }      // file attuale: una griglia incompatibile con l'esito scarta tutto il record
+      var rec = { k: k, r: has ? r.slice() : null }; if (isInt(t, 0, 1439)) rec.t = t;
       if (recCmp(rec, F.daily[n] || null) > 0) F.daily[n] = rec;
     }
     if (d.v === 1) { if (d.hist && typeof d.hist === 'object') Object.keys(d.hist).forEach(function (key) { putDay(+key, +d.hist[key], null); }); }
-    else if (d.daily && typeof d.daily === 'object') Object.keys(d.daily).forEach(function (key) { var v = d.daily[key]; if (v && typeof v === 'object') putDay(+key, v.k, v.r, v.t); });
+    else if (d.daily && typeof d.daily === 'object') Object.keys(d.daily).forEach(function (key) { var v = d.daily[key]; if (v && typeof v === 'object') putDay(+key, v.k, v.r, v.t, true); });
     if (d.today && typeof d.today === 'object' && Array.isArray(d.today.r) && typeof d.today.w === 'string' && typeof d.today.s === 'string' && isInt(d.today.n, -100000, maxN)) F.today = { n: d.today.n, w: d.today.w, r: d.today.r.slice(0, TRIES), s: d.today.s };
     var inf = d.inf;
     if (inf && typeof inf === 'object') {
       var lg = d.v === 1 ? inf : inf.legacy;
-      if (lg && typeof lg === 'object' && Array.isArray(lg.dist) && lg.dist.length === 6 && lg.dist.every(function (x) { return isInt(+x, 0, 1e6); }) && isInt(+lg.played, 0, 1e6) && isInt(+lg.wins, 0, 1e6) && isInt(+lg.max || 0, 0, 1e6))
+      if (legacyOk(lg))
         F.infLegacy = { played: +lg.played, wins: +lg.wins, max: +lg.max || 0, dist: lg.dist.map(Number) };
       if (d.v === 2 && Array.isArray(inf.games)) inf.games.slice(0, MAX_INF).forEach(function (g) {
-        if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !ID_RE.test(g.id) || typeof g.d !== 'string' || !ISO_RE.test(g.d) || typeof g.w !== 'string' || !WORD_RE.test(g.w) || !isInt(g.k, 0, TRIES)) return;
-        if (!gridOk(g.r, g.w, g.k)) return;
-        F.inf[g.id] = { id: g.id, d: g.d, w: g.w, r: g.r.slice(), k: g.k }; if (isInt(g.t, 0, 1439)) F.inf[g.id].t = g.t;
+        if (!g || typeof g !== 'object' || typeof g.id !== 'string' || !ID_RE.test(g.id) || typeof g.d !== 'string' || !isoGood(g.d) || typeof g.w !== 'string' || !WORD_RE.test(g.w) || !isInt(g.k, 0, TRIES)) return;
+        if (!gridOk(g.r, g.w, g.k) || (ctx.valid && !ctx.valid(g.w)) || !wordsGood(g.r)) return;           // parola e righe devono esistere nel dizionario
+        var rec = { id: g.id, d: g.d, w: g.w, r: g.r.slice(), k: g.k }; if (isInt(g.t, 0, 1439)) rec.t = g.t;
+        if (!F.inf[g.id] || recCmp(rec, F.inf[g.id]) > 0) F.inf[g.id] = rec;                              // stesso ID due volte nel file: resta il migliore (non l'ultimo)
       });
     }
     if (d.v === 2) {
-      if (d.medals && typeof d.medals === 'object') Object.keys(d.medals).forEach(function (id) { if (MEDAL_IDS[id] && typeof d.medals[id] === 'string' && ISO_RE.test(d.medals[id])) F.medals[id] = d.medals[id]; });
+      if (d.medals && typeof d.medals === 'object') Object.keys(d.medals).forEach(function (id) { if (MEDAL_IDS[id] && typeof d.medals[id] === 'string' && isoGood(d.medals[id])) F.medals[id] = d.medals[id]; });
       if (d.counters && typeof d.counters === 'object') COUNTER_KEYS.forEach(function (k) { if (isInt(d.counters[k], 0, 100000)) F.counters[k] = d.counters[k]; });
     }
     return F;
