@@ -197,6 +197,14 @@ html[data-theme="dark"] .key.absent { box-shadow: inset 0 0 0 1px rgba(255, 255,
 .sheet h3 { margin: 16px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; text-align: center; color: var(--muted); }
 .sheet p { font-size: 15px; line-height: 1.45; margin: 8px 0; }
 .sheet .fine { font-size: 12px; color: var(--muted); }
+.sheet .copy { font-size: 11px; line-height: 1.45; text-align: center; margin: 16px 0 0; }
+/* crediti e diritti: in fondo alle impostazioni, chiusi, piccoli e discreti */
+.sheet .credits { margin: 22px 0 2px; text-align: center; font-size: 11px; line-height: 1.45; color: var(--muted); }
+.sheet .credits summary { display: inline-block; cursor: pointer; list-style: none; font-size: 11px; letter-spacing: .02em; color: var(--muted); padding: 6px 10px; border-radius: 8px; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sheet .credits summary::-webkit-details-marker { display: none; }
+.sheet .credits summary:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.sheet .credits p { margin: 8px 0 0; text-align: left; font-size: 11px; line-height: 1.45; color: var(--muted); }
+.sheet .credits a { color: inherit; }
 .sheet a { color: inherit; }
 .close { position: absolute; right: 8px; top: 8px; background: none; border: 0; font-size: 18px; padding: 8px; color: var(--muted); }
 .ex { display: flex; gap: 5px; margin: 10px 0; }
@@ -1023,7 +1031,7 @@ html[data-theme="dark"] .mimg[data-m="defeat"], html[data-theme="dark"] .end-mas
 #end-def #end-main { margin: 0 0 4px; font-size: 16px; }
 #end-def #end-more { margin-top: 8px; }
 #end-def #end-more:not(:empty)::before { content: "Altri significati"; display: block; margin-left: -22px; margin-bottom: 3px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--correct); }
-#end-def .fine { margin: 6px 0 0; text-align: left; }
+#end-def .fine { margin: 6px 0 0; text-align: left; font-size: 11px; }
 
 /* frasi lunghe sul telefono: carattere un po' piu' piccolo, cosi' il fumetto resta nella testata */
 @media (max-width: 600px) { .bubble.long { font-size: 12px; line-height: 1.05; padding-top: 5px; padding-bottom: 5px; } }

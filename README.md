@@ -58,6 +58,8 @@ Il sito non ha server né account: i progressi stanno nel browser. Per portarli 
 
 **Esito deciso subito, più schede.** Quando si invia la riga che vince o chiude la partita, l'esito (storico, XP, medaglie) viene calcolato e salvato **subito**: la rivelazione delle tessere è solo grafica, quindi ricaricare o chiudere durante l'animazione non cambia niente e non si può inviare un'altra riga. Un salvataggio incoerente lasciato da versioni precedenti (parola giusta ma partita «in corso», sei righe sbagliate ma non persa) si ripara all'apertura, con copia di sicurezza (`backup3`) e senza premi doppi. Con due schede aperte nello stesso browser, prima di scrivere si rilegge il salvataggio e lo si unisce con le regole dell'unione (risultato migliore del giorno, infinita per ID, medaglia più antica, contatore più alto): una scheda rimasta indietro non cancella i progressi dell'altra. Se l'altra scheda ha già fatto avanzare o chiudere la partita, la riga non parte e compare «Partita aggiornata in un'altra scheda» (la parola già digitata resta). **Scheda rimasta aperta dal giorno prima** (ricollaudo del 31/12): la chiave della partita del giorno si scrive solo se la scheda è ancora nel giorno giusto (fuso Europe/Rome) e nessuna scheda più nuova l'ha già sostituita; una scheda vecchia che prova a inviare una riga si ricarica sul giorno nuovo, e l'esito legittimo che ha chiuso prima di mezzanotte resta nello storico. Se lo storico ha già il risultato di oggi con griglia valida, la partita di oggi viene ripristinata da lì (mai una partita vuota giocabile, nessun XP doppio). Vale anche per l'import. Nei backup, anche la griglia della partita di oggi deve avere righe del dizionario. Resta un limite del browser: due scritture nello stesso millisecondo da schede diverse non si possono escludere del tutto. Restano fuori, per ora, i backup v1 con il solo esito di oggi e senza griglia: non si ricostruiscono lettere che non ci sono.
 
+**Scheda lasciata aperta più giorni (anche in modalità infinita).** Lo storico letto dalle altre schede arriva fino al giorno *reale* di adesso, non a quello di quando la scheda è stata aperta; l'esportazione raccoglie prima ciò che hanno salvato le altre schede, quindi il file è sempre completo; l'importazione da una scheda del giorno prima non tocca nulla: mostra «Giorno cambiato», ricarica la pagina e si importa di nuovo il file (test: `scripts/test_stale.py`).
+
 ## Livelli, XP e medaglie
 Aprendo il trofeo ci sono tre schede: **Panoramica**, **Statistiche**, **Medaglie**.
 
@@ -111,6 +113,9 @@ Quando il link viene condiviso (WhatsApp, Telegram, ecc.) compare un'immagine di
 ## Licenza
 
 Codice e dati sono distribuiti con licenza GPL 3 (file `LICENSE`).
+
+**Identità del sito (non coperta dalla GPL).** © 2027 PARLYTA. Il nome PARLYTA, il logo (`img/logo.webp`), la mascotte e le illustrazioni (`img/`, `bg/`), i colori, le animazioni, i suoni e l'esperienza visiva e multimediale nel suo insieme, la voce della mascotte (`data/battute.js`) sono ideati e progettati da Alessio Militello, tutti i diritti riservati. La GPL 3 vale per il codice e per i dati derivati dai dizionari come indicato in `LICENSE`, ma non concede diritti sul nome, sul marchio e sull'identità visiva: chi riusa il codice non può presentare una copia come PARLYTA né riusare logo, mascotte e illustrazioni. Nel sito la nota sta in Impostazioni → Crediti e diritti.
+
 Le definizioni derivate dal Wikizionario restano sotto CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.it); fonte: https://it.wiktionary.org/.
 
 ## Accessibilità

@@ -232,6 +232,7 @@
   function copyObj(o) { return JSON.parse(JSON.stringify(o || {})); }
   /* giorni diversi: una scheda rimasta aperta dal giorno prima non deve mai rimpiazzare la partita del giorno nuovo */
   function dayStale() { var q = nowParts(); return q[0] !== P[0] || q[1] !== P[1] || q[2] !== P[2]; }
+  function curDay() { var q = nowParts(); return dayNumber(q[0], q[1], q[2]); }      // il giorno di adesso (N_TODAY e' quello di quando la scheda e' stata aperta)
   function stateWritable(st) {           // la chiave della partita del giorno si scrive solo se questa scheda e' ancora nel giorno giusto e nessuna scheda piu' nuova l'ha gia' sostituita
     if (TEST || LOCKED) return true;
     if (dayStale()) return false;
@@ -316,7 +317,7 @@
   function goodToday(t) { return !!t && typeof t.word === 'string' && Array.isArray(t.rows) && PG.todayOk({ n: t.n, w: t.word, r: t.rows, s: t.status }, t.word, t.n); }
   function syncStored() {       // vero se la partita visibile e' cambiata
     if (LOCKED || !PG) return false;
-    var before = sigVis(), chInf = false, i;
+    var before = sigVis(), chInf = false, i, maxN = Math.max(N_TODAY, curDay()) + 1;      // una scheda rimasta aperta piu' giorni non deve scartare i giorni giocati altrove
     ensureShapes();
     /* 1. storico del giorno: per ogni giorno il record migliore */
     var ss = store(SK + 'stats');
@@ -324,7 +325,7 @@
       var sg = ss.g && typeof ss.g === 'object' ? ss.g : {}, stt = ss.t && typeof ss.t === 'object' ? ss.t : {}, chD = false;
       Object.keys(ss.hist).forEach(function (key) {
         var n = +key, k = ss.hist[key];
-        if (!(n >= -100000 && n <= N_TODAY + 1) || n !== Math.floor(n) || typeof k !== 'number' || k < 0 || k > TRIES || k !== Math.floor(k)) return;
+        if (!(n >= -100000 && n <= maxN) || n !== Math.floor(n) || typeof k !== 'number' || k < 0 || k > TRIES || k !== Math.floor(k)) return;
         var rec = { k: k, r: Array.isArray(sg[key]) && PG.gridOk(sg[key], wordOfDay(n), k) ? sg[key].slice() : null }; if (typeof stt[key] === 'number') rec.t = stt[key];
         var m = D.stats.hist[key] === undefined ? null : { k: D.stats.hist[key], r: Array.isArray(D.stats.g[key]) ? D.stats.g[key] : null }; if (m && typeof D.stats.t[key] === 'number') m.t = D.stats.t[key];
         if (!m || PG.recCmp(rec, m) > 0) { D.stats.hist[key] = rec.k; if (rec.r) D.stats.g[key] = rec.r; if (rec.t !== undefined) D.stats.t[key] = rec.t; else delete D.stats.t[key]; chD = true; }
@@ -1433,6 +1434,7 @@
       inf: { games: Object.keys(H.inf).map(function (id) { return H.inf[id]; }), legacy: H.infLegacy }, medals: H.medals, counters: H.counters };
   }
   function doExport() {
+    try { syncStored(); } catch (e) { }                  // lo storico dell'export e' sempre completo, anche da una scheda rimasta aperta
     var blob = new Blob([JSON.stringify(packProgress())], { type: 'application/json' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'parlyta-' + (TEST ? 'prova-' : '') + 'progressi.json'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('File dei progressi salvato', 2400);
@@ -1460,6 +1462,7 @@
     fr.onerror = function () { toast('Lettura del file non riuscita', 2600); };
     fr.onload = function () {
       var d, n;
+      if (!TEST && dayStale()) { toast('Giorno cambiato: la pagina si aggiorna, poi importa di nuovo il file', 3200); setTimeout(function () { location.reload(); }, 2200); return; }      // scheda del giorno prima: non si tocca lo storico
       try { d = JSON.parse(String(fr.result)); } catch (e) { return toast('File non valido', 2600); }
       try { var raw = {}; ['state', 'stats', 'inf', 'meta'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; }); localStorage.setItem(SK + 'backup2', JSON.stringify({ at: new Date().toISOString(), raw: raw })); } catch (e) { }   // copia di sicurezza prima di unire
       try { syncStored(); } catch (e) { }                  // prima si raccoglie quello che hanno salvato le altre schede
