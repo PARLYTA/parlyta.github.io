@@ -754,7 +754,7 @@
         setTimeout(function () { fxBurst(tiles[i], cssVar('--correct-bg', '') || cssVar('--correct', '#ff3d6e'), 16, 1.5); }, 140 + i * 110);
       })(i);
       chiliRain(); SND.rain(6);
-    } else { SND.lose(); toast(displayWord().toUpperCase(), 3500); }
+    } else { SND.lose(); }      // la parola non esce piu' in una notifica: la mostra il pannello finale (lettere grandi + definizione)
     setTimeout(function () { openStats(); }, won ? 2200 : 1800);
   }
   /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono come badge sul trofeo */
@@ -930,7 +930,9 @@
     $('btxt').textContent = text; b.setAttribute('data-k', boom ? 'boom' : 'round'); b.classList.toggle('long', text.length > 46); b.hidden = false; document.querySelector('header').classList.add('talk');
     drawBubble(b, text, boom);
     b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
-    clearTimeout(bubbleT); bubbleT = setTimeout(hideBubble, ms || (2300 + text.length * 25));
+    /* il fumetto resta il tempo di leggerlo con calma: almeno 3,2 s piu' 55 ms a lettera (max 8,5 s); le durate piu' lunghe richieste restano */
+    var need = Math.min(8500, 3200 + text.length * 55);
+    clearTimeout(bubbleT); bubbleT = setTimeout(hideBubble, ms >= 600000 ? ms : Math.max(ms || 0, need));
   }
   function winKey(n) { return n <= 1 ? 'vittoria1' : n <= 3 ? 'vittoria3' : n <= 5 ? 'vittoria5' : 'vittoria6'; }
   /* elenchi uniti (la vittoria generica si somma a quella del numero di tentativi; zero/una si sommano alle reazioni furiose o di smorfia) */
