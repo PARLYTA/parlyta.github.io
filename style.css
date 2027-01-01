@@ -1100,12 +1100,47 @@ html[data-palette="laguna"][data-theme="dark"][data-contrast="1"] { --on-primary
 .risk .sf-svg, .risk .sf-core { animation: none; }
 html[data-anim="off"] .sf-svg, html[data-anim="off"] .sf-core, html[data-anim="off"] .bump { animation: none !important; }
 
-/* telefono e tablet: badge sul trofeo */
-.sflame { display: none; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); align-items: center; gap: 1px; height: 17px; padding: 0 5px 0 3px; border-radius: 9px; background: var(--sheet, var(--bg)); border: 1.5px solid var(--f-base); font-size: 11px; font-weight: 900; line-height: 1; color: var(--fg); white-space: nowrap; pointer-events: none; z-index: 2; }
+/* Telefono e tablet: fiamma e numero in linea, prima della coppa.
+   Restano nello stesso pulsante statistiche: un solo bersaglio e un solo nome accessibile. */
+.sflame { display: none; position: static; align-items: center; gap: 2px; padding: 0; margin-inline-end: 2px; background: none; border: 0; border-radius: 0; color: var(--fg); white-space: nowrap; line-height: 1; pointer-events: none; flex: none; order: -1; }
 .sflame.on { display: inline-flex; }
-.sflame .sf-svg { width: 10px; height: 13px; filter: none; }
-.sflame.bump { animation: sfbump2 .7s cubic-bezier(.2, .9, .3, 1.3); transform-origin: 50% 50%; }
-@keyframes sfbump2 { 0% { transform: translateX(-50%) scale(.3); } 55% { transform: translateX(-50%) scale(1.35); } 100% { transform: translateX(-50%) scale(1); } }
+.sflame b { font-family: system-ui, sans-serif; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 1.15ch; text-align: center; }
+.sflame[data-d="4"] b, .sflame[data-d="5"] b { font-size: 12px; }
+.sflame .sf-svg { width: calc(23px * var(--sc)); height: calc(29px * var(--sc)); flex: none; filter: none; }
+.sflame.bump { animation: none; }
+.sflame.bump .sf-svg { animation: sfbump .7s cubic-bezier(.2, .9, .3, 1.3); transform-origin: 50% 50%; }
+/* PC larghi: regole originali invariate. Negli altri layout allarghiamo soltanto il pulsante trofeo. */
+@media (max-width: 1359px), (max-height: 699px) {
+  header.has-streak #btn-stats { width: auto; min-width: 38px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 0; }
+  header.has-streak #btn-stats > svg { flex: none; margin-inline: 7px; }
+  /* Il fumetto usa lo spazio del logo: la fiamma si ritrae senza spostare gli altri elementi. */
+  header.talk .sflame.on { visibility: hidden; }
+}
+@media (max-width: 899px), (max-height: 699px) {
+  header.has-streak { grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: 3px; }
+  header.has-streak h1.logo { min-width: 0; }
+  header.has-streak h1.logo img { width: min(100%, clamp(104px, 36vw, 156px)); max-width: 100%; }
+}
+@media (min-width: 700px) and (max-width: 899px) and (min-height: 880px) {
+  header.has-streak h1.logo img { width: min(100%, 196px); }
+  header.has-streak #btn-stats > svg { margin-inline: 11px; }
+}
+@media (min-width: 900px) and (max-width: 1359px) and (min-height: 700px) {
+  header.has-streak #btn-stats > svg { margin-inline: 9.5px; }
+}
+@media (max-width: 360px) {
+  header.has-streak #btn-stats { min-width: 34px; }
+  header.has-streak #btn-stats > svg { margin-inline: 5px; }
+  .sflame { margin-inline-end: 1px; gap: 1px; }
+  .sflame .sf-svg { width: calc(18px * var(--sc)); height: calc(23px * var(--sc)); }
+  .sflame b { font-size: 13px; }
+  .sflame[data-d="4"] b, .sflame[data-d="5"] b { font-size: 11px; }
+}
+@media (max-width: 340px) {
+  header.has-streak { column-gap: 1px; }
+  .sflame .sf-svg { width: calc(16px * var(--sc)); height: calc(20px * var(--sc)); }
+  .sflame[data-d="5"] b { font-size: 10px; }
+}
 
 /* PC largo: fiamma grande accanto al logo */
 #streak { display: none; }
