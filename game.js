@@ -981,7 +981,7 @@
     } else { SND.lose(); }      // la parola non esce piu' in una notifica: la mostra il pannello finale (lettere grandi + definizione)
     setTimeout(function () { openStats(); }, won ? 2200 : 1800);
   }
-  /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono come badge sul trofeo */
+  /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono in linea prima della coppa */
   var TIERS = [100, 50, 30, 21, 14, 10, 7, 5, 3, 1];      // giorni di fila per ciascun livello di colore (10 = il piu' alto)
   function streakTier(n) { for (var i = 0; i < TIERS.length; i++) if (n >= TIERS[i]) return TIERS.length - i; return 1; }
   function updateStreak(bump) {
@@ -991,7 +991,11 @@
       el.classList.toggle('on', alive); el.classList.toggle('risk', risk); el.setAttribute('data-tier', String(streakTier(n)));
       if (bump && alive) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     });
-    $('streak-n').textContent = String(n); $('streak').setAttribute('data-d', String(Math.min(3, String(n).length))); $('sflame-n').textContent = n > 99 ? '99+' : String(n);
+    var header = document.querySelector('header');
+    if (header) header.classList.toggle('has-streak', alive);
+    var shortN = n > 9999 ? '9999+' : String(n);
+    $('streak-n').textContent = String(n); $('streak').setAttribute('data-d', String(Math.min(3, String(n).length)));
+    $('sflame-n').textContent = shortN; $('sflame').setAttribute('data-d', String(shortN.length));
     var msg = alive ? 'Serie: ' + n + (n === 1 ? ' giorno' : ' giorni') + ' di fila' + (risk ? '. Gioca oggi per non perderla' : '') : '';
     $('streak').setAttribute('aria-label', msg || 'Serie di vittorie'); $('streak').title = msg;
     $('btn-stats').setAttribute('aria-label', 'Risultati e statistiche' + (msg ? '. ' + msg : ''));
