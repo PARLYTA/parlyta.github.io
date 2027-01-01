@@ -1002,7 +1002,10 @@ html[data-contrast="1"][data-palette="tramonto"][data-theme="light"] { --k-unuse
 .ghost:active { transform: scale(.97); }
 .ghost[hidden] { display: none; }
 #over { gap: 10px; flex-wrap: wrap; align-items: center; }
-html[data-mode="inf"] #proof { background: linear-gradient(90deg, var(--correct), var(--present)); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+/* barra di modalita' (#proof): i colori vengono dalle variabili della modalita'. Una modalita' nuova (Inferno, Blitz, Sfida, Recuperi...)
+   imposta solo data-mode e questi tre valori; l'altezza della barra non serve saperla, la griglia si adatta da sola (blocco telefono in fondo) */
+#proof { background: var(--bar-bg, var(--present)); color: var(--bar-fg, var(--on-present)); text-shadow: var(--bar-shadow, none); }
+html[data-mode="inf"] { --bar-bg: linear-gradient(90deg, var(--correct), var(--present)); --bar-fg: #fff; --bar-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
 .next[hidden] { display: none; }
 
 
@@ -1142,8 +1145,8 @@ html[data-anim="off"] #end .rays, html[data-anim="off"] #end-word .wl { animatio
 /* icona dell'infinito (disegnata, orizzontale) e ritorno alla parola del giorno */
 .inf { display: inline-block; width: 1.6em; height: .8em; vertical-align: -.1em; flex: none; }
 #stats-title .inf { width: 1.4em; margin-left: .15em; }
-html[data-mode="inf"] #proof { display: flex; align-items: center; justify-content: center; gap: 4px 12px; flex-wrap: wrap; text-indent: 0; }
-html[data-mode="inf"] #proof[hidden] { display: none; }
+html:not([data-mode="daily"]) #proof { display: flex; align-items: center; justify-content: center; gap: 4px 12px; flex-wrap: wrap; text-indent: 0; }
+html:not([data-mode="daily"]) #proof[hidden] { display: none; }
 #proof .proof-back { font: inherit; font-weight: 800; letter-spacing: .02em; color: #fff; background: rgba(20, 8, 14, .72); border: 0; border-radius: 999px; padding: 3px 11px; text-shadow: none; cursor: pointer; }
 #proof .proof-back:hover { background: rgba(20, 8, 14, .92); }
 #btn-daily-top { display: block; margin: 2px auto 10px; }
@@ -1444,11 +1447,25 @@ html[data-marks="1"] .key.half::after { content: ""; position: absolute; pointer
 
 /* ---- rifinitura spaziature su telefono in verticale (1 gennaio 2027) ----
    Piu' respiro ai bordi per tastiera, testata, logo e peperoncino; safe area rispettate (notch, barra gesti, bordi curvi).
-   Solo spazi: nessuna meccanica. I tasti si restringono di ~1 px, mai sotto i 25 px di larghezza. */
+   Solo spazi e misure: nessuna meccanica. La griglia si dimensiona sull'altezza DAVVERO libera (container query sulla
+   zona della griglia), quindi qualunque barra in piu' (modalita' infinita, anteprima) o inset non puo' piu' sovrapporsi. */
 @media (max-width: 600px) and (orientation: portrait) {
   :root { --edge: clamp(6px, calc(3.2vw - 1px), 12px); --tile: clamp(38px, min(15vw, calc((100dvh - 350px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 6)), 72px); --key-h: clamp(44px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * .074), 64px); }
   #app { padding: calc(env(safe-area-inset-top, 0px) + 8px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
   header { padding-left: var(--edge); padding-right: var(--edge); }
   .bubble { left: calc(var(--edge) + 38px + var(--mascot) + 14px); }
   #keyboard { padding: 0 var(--edge) 14px; }
+  #board { padding-top: 11px; padding-bottom: 11px; }   /* almeno 11 px tra barra/testata e griglia, e tra griglia e tastiera */
+  /* barra modalita' infinita / anteprima: compatta, a pillola, con margini ai lati */
+  #proof, #app > .modebar { flex: none; margin: 5px var(--edge) 0; padding: 4px 10px; border-radius: 16px; font-size: 11.5px; line-height: 1.2; letter-spacing: .02em; }
+  #app > .modebar + .modebar { margin-top: 4px; }   /* piu' barre in fila: si impilano, la griglia cede altezza da sola */
+  html:not([data-mode="daily"]) #proof { gap: 2px 8px; }
+  #proof .proof-back { padding: 2px 9px; }
+}
+/* la griglia prende l'altezza che c'e' davvero (6 righe + 5 spazi da 6 px); dove le container query non esistono resta la misura fissa qui sopra */
+@supports (height: 1cqh) {
+  @media (max-width: 600px) and (orientation: portrait) {
+    #board { container-type: size; }
+    .grid { --tile: clamp(24px, min(15vw, calc((100cqh - 30px) / 6)), 72px); }
+  }
 }
