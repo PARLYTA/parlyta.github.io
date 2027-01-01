@@ -1441,3 +1441,14 @@ html[data-theme] .key.half {
 }
 html[data-marks="1"] .key.half::after { content: ""; position: absolute; pointer-events: none; top: 3px; right: 3px; width: 2px; height: 2px; border-radius: 50%; border: 2px solid currentColor; box-shadow: inset 0 0 0 1px currentColor; box-sizing: content-box; }
 .dot.half { background: linear-gradient(135deg, var(--correct) 0 50%, var(--present) 50% 100%); }
+
+/* ---- rifinitura spaziature su telefono in verticale (1 gennaio 2027) ----
+   Piu' respiro ai bordi per tastiera, testata, logo e peperoncino; safe area rispettate (notch, barra gesti, bordi curvi).
+   Solo spazi: nessuna meccanica. I tasti si restringono di ~1 px, mai sotto i 25 px di larghezza. */
+@media (max-width: 600px) and (orientation: portrait) {
+  :root { --edge: clamp(6px, calc(3.2vw - 1px), 12px); --tile: clamp(38px, min(15vw, calc((100dvh - 350px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 6)), 72px); --key-h: clamp(44px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * .074), 64px); }
+  #app { padding: calc(env(safe-area-inset-top, 0px) + 8px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  header { padding-left: var(--edge); padding-right: var(--edge); }
+  .bubble { left: calc(var(--edge) + 38px + var(--mascot) + 14px); }
+  #keyboard { padding: 0 var(--edge) 14px; }
+}
