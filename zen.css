@@ -188,3 +188,6 @@ html[data-effects="flat"] .lookrow { background: color-mix(in srgb, var(--correc
 .look .hint#look-h-preset { min-height: 2.5em; margin: 6px 2px 0; }
 @media (max-width: 340px) { .look .seg3 button { font-size: 11.5px; letter-spacing: -.01em; } }
 @media (max-height: 560px) { .zlive { position: static; } }      /* schermi corti / orizzontale: l'anteprima scorre col resto, la testata resta fissa */
+
+/* riga «Vibrazioni» delle Impostazioni: nascosta dove il dispositivo non vibra (l'attributo hidden non basta: .switch ha display proprio) */
+.switch[hidden] { display: none; }

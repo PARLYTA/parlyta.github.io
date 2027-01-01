@@ -127,7 +127,9 @@
     return out;
   }
 
-  /* ---------- medaglie ---------- */
+  /* ---------- medaglie ----------
+     Regola: i progressi della parola del giorno (vittorie, serie, tentativi, parole, calendario, ora del giorno, situazioni) si ricavano SOLO dalle partite della parola del giorno:
+     le partite infinite non li gonfiano. L'infinita ha le sue medaglie (gruppo "Infinita", "Fuori programma" e "Deja vu"), che si ricavano solo da lei. Rango = XP totali, come il livello. */
   function pad2(x) { return (x < 10 ? '0' : '') + x; }
   function nOfIso(ctx, iso) { var a = iso.split('-'); return nOf(ctx, +a[0], +a[1] - 1, +a[2]); }
   function greens(e) { var c = 0; e.forEach(function (x) { if (x === 'c') c++; }); return c; }
@@ -172,15 +174,15 @@
       } else f.losses++;
       rowsFacts(r.r, word, r.k);
     });
+    // Infinita: alimenta SOLO le sue medaglie (vittorie infinite, partite in un giorno, Deja vu). Non tocca vittorie, sconfitte, parole, righe, ora del giorno della parola del giorno.
     var perDay = {};
     Object.keys(H.inf).forEach(function (id) {
       var g = H.inf[id];
       perDay[g.d] = (perDay[g.d] || 0) + 1;
       if (g.k > 0) {
-        f.wins++; f.infWins++; f.winsK[g.k]++; wordFacts(g.w); slot(g.t);
+        f.infWins++;
         try { if (ctx.wordOf(nOfIso(ctx, g.d)) === g.w) f.dejavu = 1; } catch (e) { }       // stessa parola della parola del giorno, nello stesso giorno
-      } else f.losses++;
-      rowsFacts(g.r, g.w, g.k);
+      }
     });
     Object.keys(perDay).forEach(function (d) { if (perDay[d] > f.infMaxDay) f.infMaxDay = perDay[d]; });
     Object.keys(f.words).forEach(function (w) {
@@ -230,7 +232,7 @@
   function M(group, id, icon, name, desc, goal, val, secret) { MEDALS.push({ group: group, id: id, icon: icon, name: name, desc: desc, goal: function () { return C('medals.' + id, goal); }, val: val, secret: !!secret }); }
   var n_ = function (t) { return function (g) { return t.replace('#', g); }; };
   // Inizi
-  M('inizi', 'FIRST_WIN', '🌶️', 'Prima fiammata', 'La tua prima vittoria, nella parola del giorno o all\'infinito.', 1, function (f) { return f.wins; });
+  M('inizi', 'FIRST_WIN', '🌶️', 'Prima fiammata', 'La tua prima vittoria nella parola del giorno.', 1, function (f) { return f.wins; });
   M('inizi', 'FIRST_INF', '♾️', 'Fuori programma', 'Vinci una partita nella modalità infinita.', 1, function (f) { return f.infWins; });
   M('inizi', 'FIRST_LOSS', '🥵', 'Primo bruciore', 'La tua prima sconfitta. Capita.', 1, function (f) { return f.losses; });
   M('inizi', 'ACCENT', '🎩', 'Con l\'accento', 'Indovina una parola con una lettera accentata.', 1, function (f) { return f.accented; });
@@ -252,14 +254,14 @@
   M('serie', 'PERFECT_WEEK', '🗓️', 'Settimana perfetta', 'Vinci tutti i 7 giorni di una settimana, da lunedì a domenica.', 7, function (f) { return f.bestWeek; });
   M('serie', 'PERFECT_MONTH', '🏆', 'Mese perfetto', 'Vinci ogni giorno di un mese del calendario.', 1, function (f) { return f.monthDone; });
   // Traguardi
-  M('traguardi', 'W10', '🌱', 'Piccantino', n_('# vittorie in totale.'), 10, function (f) { return f.wins; });
-  M('traguardi', 'W50', '🌿', 'Piccante', n_('# vittorie in totale.'), 50, function (f) { return f.wins; });
-  M('traguardi', 'W100', '💯', 'Bruciante', n_('# vittorie in totale.'), 100, function (f) { return f.wins; });
-  M('traguardi', 'W250', '🏅', 'Infuocato', n_('# vittorie in totale.'), 250, function (f) { return f.wins; });
-  M('traguardi', 'W500', '🥇', 'Incandescente', n_('# vittorie in totale.'), 500, function (f) { return f.wins; });
-  M('traguardi', 'W1000', '🪙', 'Leggenda', n_('# vittorie in totale.'), 1000, function (f) { return f.wins; });
+  M('traguardi', 'W10', '🌱', 'Piccantino', n_('# vittorie nella parola del giorno.'), 10, function (f) { return f.wins; });
+  M('traguardi', 'W50', '🌿', 'Piccante', n_('# vittorie nella parola del giorno.'), 50, function (f) { return f.wins; });
+  M('traguardi', 'W100', '💯', 'Bruciante', n_('# vittorie nella parola del giorno.'), 100, function (f) { return f.wins; });
+  M('traguardi', 'W250', '🏅', 'Infuocato', n_('# vittorie nella parola del giorno.'), 250, function (f) { return f.wins; });
+  M('traguardi', 'W500', '🥇', 'Incandescente', n_('# vittorie nella parola del giorno.'), 500, function (f) { return f.wins; });
+  M('traguardi', 'W1000', '🪙', 'Leggenda', n_('# vittorie nella parola del giorno.'), 1000, function (f) { return f.wins; });
   M('traguardi', 'DAYS100', '🕰️', 'Cento giorni', n_('Gioca la parola del giorno in # giorni diversi.'), 100, function (f) { return f.dailyPlayed; });
-  M('traguardi', 'HUMAN_CASE', '🤡', 'Caso umano', n_('# sconfitte.'), 10, function (f) { return f.losses; });
+  M('traguardi', 'HUMAN_CASE', '🤡', 'Caso umano', n_('# sconfitte nella parola del giorno.'), 10, function (f) { return f.losses; });
   // Parole
   M('parole', 'LECTOR', '📖', 'Lettore', n_('Indovina # parole diverse.'), 25, function (f) { return f.distinct; });
   M('parole', 'ENCYCLOPEDIA', '📚', 'Enciclopedia', n_('Indovina # parole diverse.'), 100, function (f) { return f.distinct; });
@@ -284,11 +286,11 @@
   M('calendario', 'FERRAGOSTO', '🏖️', 'Ferragosto', 'Vinci la parola del giorno il 15 agosto.', 1, function (f) { return f.ferragosto; });
   M('calendario', 'HALLOWEEN', '🎃', 'Dolcetto o scherzetto', 'Vinci la parola del giorno il 31 ottobre.', 1, function (f) { return f.halloween; });
   M('calendario', 'XMAS', '🎄', 'Natale piccante', 'Vinci la parola del giorno il 25 dicembre.', 1, function (f) { return f.xmas; });
-  // Ora del giorno (contano dalle partite finite dopo il lancio)
-  M('ora', 'NIGHT_OWL', '🦉', 'Nottambulo', 'Vinci una partita tra mezzanotte e le 5 del mattino.', 1, function (f) { return f.night; });
-  M('ora', 'EARLY_BIRD', '🐓', 'Mattiniero', 'Vinci una partita tra le 5 e le 8 del mattino.', 1, function (f) { return f.morning; });
-  M('ora', 'LUNCH', '🍝', 'Pausa pranzo', 'Vinci una partita tra le 12 e le 14.', 1, function (f) { return f.lunch; });
-  M('ora', 'LAST_SECOND', '⏰', 'Ultimo secondo', 'Vinci una partita negli ultimi dieci minuti del giorno.', 1, function (f) { return f.last; });
+  // Ora del giorno (contano dalle parole del giorno finite dopo il lancio)
+  M('ora', 'NIGHT_OWL', '🦉', 'Nottambulo', 'Vinci la parola del giorno tra mezzanotte e le 5 del mattino.', 1, function (f) { return f.night; });
+  M('ora', 'EARLY_BIRD', '🐓', 'Mattiniero', 'Vinci la parola del giorno tra le 5 e le 8 del mattino.', 1, function (f) { return f.morning; });
+  M('ora', 'LUNCH', '🍝', 'Pausa pranzo', 'Vinci la parola del giorno tra le 12 e le 14.', 1, function (f) { return f.lunch; });
+  M('ora', 'LAST_SECOND', '⏰', 'Ultimo secondo', 'Vinci la parola del giorno negli ultimi dieci minuti del giorno.', 1, function (f) { return f.last; });
   // Rango (soglie dalla configurazione dei livelli)
   [['R_HABANERO', 3, '🧡'], ['R_SCORPION', 4, '🦂'], ['R_REAPER', 5, '☠️'], ['R_INFERNO', 6, '🔱']].forEach(function (x) {
     var L = CFG.levels && CFG.levels[x[1]];

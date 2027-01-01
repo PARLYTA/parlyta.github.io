@@ -26,11 +26,12 @@
   var SND = window.PSND || (function () { var o = {}; ['enable', 'unlock', 'hold', 'key', 'del', 'nope', 'tile', 'near', 'win', 'lose', 'chime', 'rain', 'heart', 'fire'].forEach(function (n) { o[n] = function () { }; }); return o; })();
   var INF_SVG = '<svg class="inf" viewBox="0 0 32 16" aria-hidden="true" focusable="false"><path d="M16 8C13 3 9 2.5 6.5 3.5C3.5 4.7 3 11 6.5 12.5C9 13.5 13 13 16 8C19 3 23 2.5 25.5 3.5C28.5 4.7 29 11 25.5 12.5C23 13.5 19 13 16 8Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function chars(s) { return Array.prototype.slice.call(s); }
-  function reduced() {   // animazioni: 'on' (predefinito) | 'auto' (segue il sistema) | 'off'
-    var a = (settings && settings.anim) || 'on';
+  function reducedOf(a) {   // animazioni: 'on' (predefinito) | 'auto' (segue il sistema) | 'off'
     if (a === 'off') return true;
     return a === 'auto' && !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
+  function reduced() { return reducedOf((settings && settings.anim) || 'on'); }
+  function vibeOn() { return !(settings && settings.vibe === false); }      // vibrazioni: impostazione propria, indipendente dalle animazioni (predefinito: accese)
 
   /* ---------- dati ---------- */
   function decodeAnswers() {
@@ -166,6 +167,11 @@
   var settings = store('parlyta:settings');
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {};
   if (settings.theme === undefined && settings.dark !== undefined) settings.theme = settings.dark ? 'dark' : 'light';
+  if (settings.vibe === undefined) {      // prima le vibrazioni dipendevano dalle animazioni: chi le aveva spente (o era in Zen) le ritrova spente, da ora per scelta propria
+    var zpv = settings.zenPrev && typeof settings.zenPrev === 'object' ? settings.zenPrev : null;
+    if (zpv && 'anim' in zpv) { settings.vibe = false; if (!('vibe' in zpv)) zpv.vibe = !reducedOf(zpv.anim); }      // in Zen da prima: tornando a «Originale» tornano come erano
+    else if (reduced()) settings.vibe = false;
+  }
   var state = store(SK + 'state');
   if (!state || state.n !== N_TODAY || state.word !== SOL.word) state = { n: N_TODAY, word: SOL.word, rows: [], status: 'playing', counted: false };
   else if (!Array.isArray(state.rows)) state.rows = [];
@@ -270,6 +276,22 @@
     ms.newly.forEach(function (id) { META.medals[id] = d; });
     if (ms.newly.length) putMeta();
     return ms.newly;
+  }
+  function pruneMedals() {      // toglie le medaglie non giustificate dai dati (es. medaglie della parola del giorno sbloccate con l'infinita prima della regola nuova); prima salva una copia
+    if (!on('medals')) return 0;
+    var ms = PG.medalStatus(buildH(), ctxP()), ok = {}, gone = [];
+    ms.list.forEach(function (m) { if (m.satisfied) ok[m.id] = 1; });
+    Object.keys(META.medals).forEach(function (id) { if (!ok[id]) gone.push(id); });
+    if (gone.length) {
+      try { localStorage.setItem(SK + 'backup_medaglie', JSON.stringify({ at: new Date().toISOString(), medals: META.medals, tolte: gone })); } catch (e) { }
+      gone.forEach(function (id) { delete META.medals[id]; });
+      store(SK + 'meta', META);      // subito nel salvataggio: altrimenti l'unione con le altre schede (syncStored) le rimetterebbe
+    }
+    return gone.length;
+  }
+  function medalRuleMigrate() {     // una volta sola: le medaglie della parola del giorno contano solo la parola del giorno
+    if (LOCKED || !on('medals') || (META.v || 0) >= 3) return;
+    pruneMedals(); META.v = 3; putMeta();
   }
   function xpNow() { return on('xp') ? PG.xpOf(buildH()).xp : 0; }
   function medalLines(ids) {     // righe dell'avviso per le medaglie appena sbloccate (al massimo due nomi, poi "altre N")
@@ -499,11 +521,12 @@
     $('set-contrast').checked = !!settings.contrast;
     $('set-marks').checked = !!settings.marks;
     $('set-sound').checked = !!settings.sound;
+    $('set-vibe').checked = vibeOn(); $('row-vibe').hidden = !navigator.vibrate;      // senza vibrazione sul dispositivo (iPhone, computer) la riga non si mostra
     SND.enable(!!settings.sound);
   }
   function setSetting(k, v) {
     settings[k] = v;
-    if ((k === 'anim' || k === 'halo' || k === 'sound') && settings.zenPrev) {      // scelta a mano: quel campo non viene piu' ripristinato, gli altri si
+    if ((k === 'anim' || k === 'halo' || k === 'sound' || k === 'vibe') && settings.zenPrev) {      // scelta a mano: quel campo non viene piu' ripristinato, gli altri si
       delete settings.zenPrev[k]; if (!Object.keys(settings.zenPrev).length) delete settings.zenPrev;
     }
     store('parlyta:settings', settings); applySettings();
@@ -545,12 +568,13 @@
     store('parlyta:settings', settings); applySettings();
   }
   var FEEDBACK = { anim: ['on', 'auto', 'off'], halo: ['auto', 'soft', 'full', 'off'] };
-  function lookLeaveZen() {        // uscendo da Zen con «Originale» o «Personalizzato» si rimettono animazioni, alone e suoni di prima, campo per campo
+  function lookLeaveZen() {        // uscendo da Zen con «Originale» o «Personalizzato» si rimettono animazioni, alone, suoni e vibrazioni di prima, campo per campo
     var zp = settings.zenPrev;
     if (zp && typeof zp === 'object') {
       if ('anim' in zp) settings.anim = FEEDBACK.anim.indexOf(zp.anim) < 0 ? 'on' : zp.anim;
       if ('halo' in zp) settings.halo = FEEDBACK.halo.indexOf(zp.halo) < 0 ? 'auto' : zp.halo;
       if ('sound' in zp) settings.sound = zp.sound === true;
+      if ('vibe' in zp) settings.vibe = zp.vibe === true;
     }
     delete settings.zenPrev;
   }
@@ -561,8 +585,9 @@
       if (!('anim' in zp)) zp.anim = settings.anim || 'on';         // si ricorda solo cio' che non e' gia' ricordato (le scelte fatte a mano dopo Zen valgono)
       if (!('halo' in zp)) zp.halo = settings.halo || 'auto';
       if (!('sound' in zp)) zp.sound = !!settings.sound;
+      if (!('vibe' in zp)) zp.vibe = vibeOn();
       settings.zenPrev = zp;
-      lookSet(LOOK_ZEN); settings.anim = 'off'; settings.halo = 'off'; settings.sound = false;     // Zen: niente animazioni, alone, suoni e vibrazione
+      lookSet(LOOK_ZEN); settings.anim = 'off'; settings.halo = 'off'; settings.sound = false; settings.vibe = false;     // Zen: niente animazioni, alone, suoni e vibrazioni
     } else if (id === 'orig') { lookSet(LOOK_ORIG); lookLeaveZen(); }
     else if (id === 'custom' && settings.custom) { lookSet(settings.custom); lookLeaveZen(); }
     lookCommit();
@@ -623,7 +648,7 @@
     $('look-p-custom').setAttribute('aria-pressed', String(!isO && !isZ)); $('look-p-custom').disabled = !cu && (isO || isZ);
     $('look-muted').checked = lk.muted; $('look-muted').disabled = !MUTED_OK;
     $('look-muted-note').textContent = MUTED_OK ? 'colori un po’ meno accesi, stessa leggibilità' : 'non disponibile su questo browser (serve un browser più recente)';
-    $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone e suoni: con «Originale» o «Personalizzato» tornano come prima.' : 'Le tue scelte qui sotto.';
+    $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone, suoni e vibrazioni: con «Originale» o «Personalizzato» tornano come prima.' : 'Le tue scelte qui sotto.';
     function sub(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].sub; return ''; }
     $('look-h-font').textContent = sub(LOOK_FONTS, lk.font); $('look-h-shape').textContent = sub(LOOK_SHAPES, lk.shape); $('look-h-eff').textContent = sub(LOOK_EFFECTS, lk.effects);
   }
@@ -934,7 +959,7 @@
   }
 
   /* ---------- effetti sulla riga ---------- */
-  function buzz(p) { try { if (!reduced() && navigator.vibrate) navigator.vibrate(p); } catch (e) { } }
+  function buzz(p) { try { if (vibeOn() && navigator.vibrate) navigator.vibrate(p); } catch (e) { } }
   function rowEffect(r, ev) {
     var row = rowEls[r], n = { c: 0, p: 0, a: 0 };
     ev.forEach(function (e) { n[e]++; });
@@ -1360,8 +1385,9 @@
     if (!on('medals')) return;
     var ms = PG.medalStatus(buildH(), ctxP()), today = isoToday(), done = ms.list.filter(function (m) { return m.unlocked || m.satisfied; }).length, tot = ms.list.length;
     var h = document.createElement('p'); h.className = 'msum-t'; h.innerHTML = '<b></b> medaglie sbloccate su ' + tot; h.firstChild.textContent = String(done); sum.appendChild(h);
+    var rule = document.createElement('p'); rule.className = 'fine msum-rule'; rule.textContent = 'Le medaglie della parola del giorno si sbloccano solo con la parola del giorno: la modalità infinita ha le sue.';
     var br = document.createElement('div'); br.className = 'lvl-bar'; br.setAttribute('role', 'progressbar'); br.setAttribute('aria-valuemin', '0'); br.setAttribute('aria-valuemax', String(tot)); br.setAttribute('aria-valuenow', String(done)); br.setAttribute('aria-label', 'Medaglie sbloccate');
-    var bi = document.createElement('i'); bi.style.width = Math.round(100 * done / tot) + '%'; br.appendChild(bi); sum.appendChild(br);
+    var bi = document.createElement('i'); bi.style.width = Math.round(100 * done / tot) + '%'; br.appendChild(bi); sum.appendChild(br); sum.appendChild(rule);
     function section(title, list, count) {
       if (!list.length) return;
       var sec = document.createElement('section'); sec.className = 'mgroup';
@@ -1605,7 +1631,7 @@
     T.rows = L.today.rows; T.status = L.today.status; T.counted = L.today.counted;
     Object.keys(H.daily).forEach(function (n) { D.stats.hist[n] = H.daily[n].k; if (H.daily[n].r) D.stats.g[n] = H.daily[n].r.slice(); if (H.daily[n].t !== undefined) D.stats.t[n] = H.daily[n].t; else delete D.stats.t[n]; });
     INF.games = H.inf; INF.legacy = H.infLegacy; META.medals = H.medals; META.counters = H.counters;
-    recompute(D.stats); refreshInf(); evalMedals();
+    recompute(D.stats); refreshInf(); pruneMedals(); evalMedals();
     return ch;
   }
   window.__parlytaProg = PG;
@@ -1708,7 +1734,7 @@
   function init() {
     if (LOCKED) document.body.classList.add('locked');
     if (TEST) $('proof').hidden = false;
-    if (PG) { migrate(); ensureShapes(); if (!LOCKED) restoreFromHist(); refreshInf(); evalMedals(); }
+    if (PG) { migrate(); ensureShapes(); if (!LOCKED) restoreFromHist(); refreshInf(); medalRuleMigrate(); evalMedals(); }
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi
@@ -1745,6 +1771,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) { b.onclick = function () { setSetting('palette', b.getAttribute('data-p')); }; });
     $('set-contrast').onchange = function () { setSetting('contrast', this.checked); };
     $('set-marks').onchange = function () { setSetting('marks', this.checked); };
+    $('set-vibe').onchange = function () { setSetting('vibe', this.checked); if (this.checked) { try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) { } } };
     $('set-sound').onchange = function () { SND.unlock(); setSetting('sound', this.checked); if (this.checked) { SND.hold(false); SND.tile('c', 0); } };
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { SND.unlock(); }, true); });
     $('test-box').hidden = !TEST;
