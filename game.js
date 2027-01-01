@@ -437,8 +437,8 @@
       cands.forEach(function (cd) { var c = rgbOf(cd), m = Math.min.apply(null, fills.map(function (f) { return crOf(c, f); })); if (m > bs) { bs = m; best = cd; } });
       return { ink: best, score: bs };
     }
-    [['half', 'var(--correct-bg, var(--correct))', 'var(--present-bg, var(--present))', ['var(--on-correct)', 'var(--on-present)', '#10101a', '#ffffff'], '--on-half', '--ls-half', '--hk-h', DARK, LIGHT],
-     ['khalf', 'var(--k-correct, var(--correct-bg, var(--correct)))', 'var(--k-present, var(--present-bg, var(--present)))', ['var(--k-correct-fg, var(--on-correct))', 'var(--k-present-fg, var(--on-present))', '#10101a', '#ffffff'], '--k-half-fg', '--lk-half', '--hk-kh', KDARK, KLIGHT]
+    [['half', 'var(--m-c, var(--correct-bg, var(--correct)))', 'var(--m-p, var(--present-bg, var(--present)))', ['var(--on-correct)', 'var(--on-present)', '#10101a', '#ffffff'], '--on-half', '--ls-half', '--hk-h', DARK, LIGHT],
+     ['khalf', 'var(--m-kc, var(--k-correct, var(--correct-bg, var(--correct))))', 'var(--m-kp, var(--k-present, var(--present-bg, var(--present))))', ['var(--k-correct-fg, var(--on-correct))', 'var(--k-present-fg, var(--on-present))', '#10101a', '#ffffff'], '--k-half-fg', '--lk-half', '--hk-kh', KDARK, KLIGHT]
     ].forEach(function (x) {
       var pk = pickInk(x[1], x[2], x[3]), L = lumOf(rgbOf(pk.ink));
       h.style.setProperty(x[4], pk.ink); h.style.setProperty(x[5], L > .4 ? x[7] : x[8]); h.style.setProperty(x[6], L > .4 ? '.3' : '1');
@@ -478,7 +478,9 @@
   }
   function setSetting(k, v) {
     settings[k] = v;
-    if (k === 'anim' || k === 'halo' || k === 'sound') delete settings.zenPrev;    // scelta a mano: «Originale» non la sovrascrive piu'
+    if ((k === 'anim' || k === 'halo' || k === 'sound') && settings.zenPrev) {      // scelta a mano: quel campo non viene piu' ripristinato, gli altri si
+      delete settings.zenPrev[k]; if (!Object.keys(settings.zenPrev).length) delete settings.zenPrev;
+    }
     store('parlyta:settings', settings); applySettings();
   }
 
@@ -499,8 +501,8 @@
   ];
   var LOOK_EFFECTS = [
     { id: 'original', lab: 'Originali', sub: 'Sfumature, luci, ombre e aloni come oggi.' },
-    { id: 'reduced', lab: 'Ridotti', sub: 'Niente aloni, lucido né ombre sulle lettere: resta una sfumatura leggera.' },
-    { id: 'flat', lab: 'Piatti', sub: 'Colori pieni: nessuna sfumatura, ombra o alone.' }
+    { id: 'reduced', lab: 'Ridotti', sub: 'Niente aloni (neanche ai bordi dello schermo), lucido né ombre sulle lettere: resta una sfumatura leggera.' },
+    { id: 'flat', lab: 'Piatti', sub: 'Colori pieni: nessuna sfumatura, ombra o alone (neanche ai bordi dello schermo).' }
   ];
   var LOOK_ORIG = { font: 'fraunces', shape: 'pebble', effects: 'original', muted: false };
   var LOOK_ZEN = { font: 'atkinson', shape: 'squircle', effects: 'flat', muted: true };
@@ -517,23 +519,30 @@
     if (!lookSame(lk, LOOK_ORIG) && !lookSame(lk, LOOK_ZEN)) settings.custom = lk;     // ultimo stile personalizzato: ci si torna dal preset
     store('parlyta:settings', settings); applySettings();
   }
+  var FEEDBACK = { anim: ['on', 'auto', 'off'], halo: ['auto', 'soft', 'full', 'off'] };
+  function lookLeaveZen() {        // uscendo da Zen con «Originale» o «Personalizzato» si rimettono animazioni, alone e suoni di prima, campo per campo
+    var zp = settings.zenPrev;
+    if (zp && typeof zp === 'object') {
+      if ('anim' in zp) settings.anim = FEEDBACK.anim.indexOf(zp.anim) < 0 ? 'on' : zp.anim;
+      if ('halo' in zp) settings.halo = FEEDBACK.halo.indexOf(zp.halo) < 0 ? 'auto' : zp.halo;
+      if ('sound' in zp) settings.sound = zp.sound === true;
+    }
+    delete settings.zenPrev;
+  }
   function lookPreset(id) {
     var lk = lookOf();
     if (id === 'zen') {
-      if (!lookSame(lk, LOOK_ZEN) && !settings.zenPrev) settings.zenPrev = { anim: settings.anim || 'on', halo: settings.halo || 'auto', sound: !!settings.sound };
+      var zp = (settings.zenPrev && typeof settings.zenPrev === 'object') ? settings.zenPrev : {};
+      if (!('anim' in zp)) zp.anim = settings.anim || 'on';         // si ricorda solo cio' che non e' gia' ricordato (le scelte fatte a mano dopo Zen valgono)
+      if (!('halo' in zp)) zp.halo = settings.halo || 'auto';
+      if (!('sound' in zp)) zp.sound = !!settings.sound;
+      settings.zenPrev = zp;
       lookSet(LOOK_ZEN); settings.anim = 'off'; settings.halo = 'off'; settings.sound = false;     // Zen: niente animazioni, alone, suoni e vibrazione
-    } else if (id === 'orig') {
-      lookSet(LOOK_ORIG);
-      var zp = settings.zenPrev;
-      if (zp && typeof zp === 'object') {       // si rimettono le impostazioni che c'erano prima di Zen
-        settings.anim = lookId([{ id: 'on' }, { id: 'auto' }, { id: 'off' }], zp.anim, 'on');
-        settings.halo = lookId([{ id: 'auto' }, { id: 'soft' }, { id: 'full' }, { id: 'off' }], zp.halo, 'auto');
-        settings.sound = zp.sound === true;
-      }
-      delete settings.zenPrev;
-    } else if (id === 'custom' && settings.custom) lookSet(settings.custom);
+    } else if (id === 'orig') { lookSet(LOOK_ORIG); lookLeaveZen(); }
+    else if (id === 'custom' && settings.custom) { lookSet(settings.custom); lookLeaveZen(); }
     lookCommit();
   }
+  var MUTED_OK = !!(window.CSS && CSS.supports && CSS.supports('color', 'oklch(from red l c h)'));      // toni attenuati: serve il colore relativo OKLCH
   var lookBuilt = false;
   function lookBuild() {
     lookBuilt = true;
@@ -586,8 +595,10 @@
     });
     $('look-p-orig').setAttribute('aria-pressed', String(isO)); $('look-p-zen').setAttribute('aria-pressed', String(isZ));
     $('look-p-custom').setAttribute('aria-pressed', String(!isO && !isZ)); $('look-p-custom').disabled = !cu && (isO || isZ);
-    $('look-muted').checked = lk.muted;
-    $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone e suoni.' : 'Le tue scelte qui sotto.';
+    $('look-muted').checked = lk.muted; $('look-muted').disabled = !MUTED_OK;
+    $('look-muted-note').textContent = MUTED_OK ? 'colori un po’ meno accesi, stessa leggibilità' : 'non disponibile su questo browser (serve un browser più recente)';
+    $('halo-fx').hidden = lk.effects === 'original';
+    $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone e suoni: con «Originale» o «Personalizzato» tornano come prima.' : 'Le tue scelte qui sotto.';
     function sub(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].sub; return ''; }
     $('look-h-font').textContent = sub(LOOK_FONTS, lk.font); $('look-h-shape').textContent = sub(LOOK_SHAPES, lk.shape); $('look-h-eff').textContent = sub(LOOK_EFFECTS, lk.effects);
   }

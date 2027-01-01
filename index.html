@@ -151,6 +151,15 @@
   <div class="sheet">
     <button class="close" data-close aria-label="Chiudi">✕</button>
     <h2 id="set-title">Impostazioni</h2>
+    <button type="button" class="lookrow" id="btn-look" aria-haspopup="dialog">
+      <span class="lk-top">
+        <span class="lk-tiles" aria-hidden="true"><span class="grid"><span class="row"><span class="tile" data-s="correct">Z</span><span class="tile" data-s="present">E</span><span class="tile" data-s="absent">N</span></span></span></span>
+        <span class="lk-now">Ora: <em id="look-now">Originale</em></span>
+        <span class="chev" aria-hidden="true">›</span>
+      </span>
+      <b>Personalizza l’aspetto</b>
+      <small>Carattere, forma delle caselle ed effetti. Con la <strong>Modalità Zen</strong> un aspetto più calmo, in un tocco.</small>
+    </button>
     <h3>Aspetto</h3>
     <div class="seg" id="seg-theme">
       <button type="button" data-v="auto">Automatico</button>
@@ -169,11 +178,6 @@
       <button type="button" data-p="classico"><span class="sw"><i></i><i></i></span>Classico</button>
       <button type="button" data-p="laguna"><span class="sw"><i></i><i></i></span>Laguna</button>
     </div>
-    <h3>Carattere e forme</h3>
-    <button type="button" class="lookrow" id="btn-look" aria-haspopup="dialog">
-      <span><b>Personalizza l’aspetto</b><small>carattere, caselle, effetti · <em id="look-now">Originale</em><br>con «Modalità Zen» un aspetto più calmo, in un tocco</small></span>
-      <span class="chev" aria-hidden="true">›</span>
-    </button>
     <h3>Animazioni</h3>
     <div class="seg" id="seg-anim">
       <button type="button" data-v="on">Attive</button>
@@ -189,6 +193,7 @@
       <button type="button" data-v="off">Spento</button>
     </div>
     <p class="fine">Il bagliore ai bordi dello schermo cambia colore a ogni tentativo (bianco, azzurro, giallo, rosso, viola) e diventa sempre più intenso e veloce; accelera ancora quando hai 3-4 lettere giuste nell'ultima riga. Auto: intenso sul computer, leggero sul telefono.</p>
+    <p class="fine" id="halo-fx" hidden>Con gli effetti «Ridotti» o «Piatti» (Personalizza l’aspetto) l’alone resta nascosto.</p>
     <label class="switch"><span>Alto contrasto<small>arancione e azzurro, come nel vecchio sito</small></span><input type="checkbox" id="set-contrast"></label>
     <label class="switch"><span>Simboli sulle lettere<small>puntino = giusta, anello = altro posto, trattino = assente</small></span><input type="checkbox" id="set-marks"></label>
     <label class="switch"><span>Suoni<small>spenti di default · effetti sintetizzati, nessun file</small></span><input type="checkbox" id="set-sound"></label>
@@ -215,9 +220,12 @@
 
 <div class="modal" id="modal-look" hidden role="dialog" aria-modal="true" aria-labelledby="look-title">
   <div class="sheet look">
-    <button class="lback" id="look-back" type="button"><span aria-hidden="true">‹</span>Impostazioni</button>
-    <button class="close" data-close aria-label="Chiudi">✕</button>
-    <h2 id="look-title">Personalizza l’aspetto</h2>
+    <div class="lhead">
+      <button class="lback" id="look-back" type="button" aria-label="Torna alle Impostazioni" title="Impostazioni"><span aria-hidden="true">‹</span></button>
+      <h2 id="look-title">Personalizza l’aspetto</h2>
+      <button class="close" data-close aria-label="Chiudi">✕</button>
+    </div>
+    <div class="lbody">
     <div class="zlive" id="look-live" aria-hidden="true"></div>
     <div class="seg3" role="group" aria-label="Stile pronto">
       <button type="button" id="look-p-orig">Originale</button>
@@ -228,7 +236,8 @@
     <div class="zgrp"><h3 class="zh"><i aria-hidden="true">1</i>Carattere</h3><div class="sw5" id="look-g-font" role="group" aria-label="Carattere"></div><p class="hint" id="look-h-font"></p></div>
     <div class="zgrp"><h3 class="zh"><i aria-hidden="true">2</i>Forma delle caselle</h3><div class="sw5" id="look-g-shape" role="group" aria-label="Forma delle caselle"></div><p class="hint" id="look-h-shape"></p></div>
     <div class="zgrp"><h3 class="zh"><i aria-hidden="true">3</i>Effetti grafici</h3><div class="seg3" id="look-g-eff" role="group" aria-label="Effetti grafici"></div><p class="hint" id="look-h-eff"></p>
-      <label class="zsw"><span>Toni attenuati<small>colori un po’ meno accesi, stessa leggibilità</small></span><input type="checkbox" id="look-muted"></label></div>
+      <label class="zsw"><span>Toni attenuati<small id="look-muted-note">colori un po’ meno accesi, stessa leggibilità</small></span><input type="checkbox" id="look-muted"></label></div>
+    </div>
   </div>
 </div>
 

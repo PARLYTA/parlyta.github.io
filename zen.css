@@ -27,38 +27,40 @@
 [data-font] .tile { padding-bottom: calc(max(var(--gy, 0), 0) * 2em); padding-top: calc(max(var(--gy, 0) * -1, 0) * 2em); }
 
 /* ---------- FORMA DELLE CASELLE ----------
+   Ogni regola di forma vale in due ambiti separati: html (il gioco, escluso quanto sta dentro un campione .pv) e .pv (le miniature
+   della schermata dell'aspetto). Cosi' una miniatura mostra sempre la propria forma, qualunque sia la forma scelta per il gioco.
    Le regole dei ciottoli (nth-child) hanno specificita' alta: qui si replicano con la stessa struttura per batterle. */
-[data-shape="circle"] .tile, [data-shape="circle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 50%; }
-[data-shape="square"] .tile, [data-shape="square"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 3px; }
-[data-shape="squircle"] .tile, [data-shape="squircle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 24%; }
-[data-shape="circle"]   { --key-radius: 20px; --sheet-radius: 32px; --btn-radius: 22px; --dot-radius: 50%; }
-[data-shape="square"]   { --key-radius: 4px;  --sheet-radius: 8px;  --btn-radius: 5px;  --dot-radius: 3px; }
+html[data-shape="circle"] .tile:not(.pv *), .pv[data-shape="circle"] .tile, html[data-shape="circle"] .row:nth-child(n) .tile:nth-child(n):not(.pv *), .pv[data-shape="circle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 50%; }
+html[data-shape="square"] .tile:not(.pv *), .pv[data-shape="square"] .tile, html[data-shape="square"] .row:nth-child(n) .tile:nth-child(n):not(.pv *), .pv[data-shape="square"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 3px; }
+html[data-shape="squircle"] .tile:not(.pv *), .pv[data-shape="squircle"] .tile, html[data-shape="squircle"] .row:nth-child(n) .tile:nth-child(n):not(.pv *), .pv[data-shape="squircle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 24%; }
+[data-shape="circle"] { --key-radius: 20px; --sheet-radius: 32px; --btn-radius: 22px; --dot-radius: 50%; }
+[data-shape="square"] { --key-radius: 4px;  --sheet-radius: 8px;  --btn-radius: 5px;  --dot-radius: 3px; }
 [data-shape="squircle"] { --key-radius: 11px; --sheet-radius: 22px; --btn-radius: 14px; --dot-radius: 28%; }
-[data-shape="mineral"]  { --key-radius: 7px;  --sheet-radius: 12px; --btn-radius: 8px;  --dot-radius: 22%; }
+[data-shape="mineral"] { --key-radius: 7px;  --sheet-radius: 12px; --btn-radius: 8px;  --dot-radius: 22%; }
 
 /* Minerali: poligoni fissi (5 varianti, mai casuali). La casella e' ritagliata col poligono; il bordo e' il colore di fondo
    (--edge) e il riempimento sta in ::before ritagliato con lo stesso poligono, piu' piccolo di --tile-w. */
-[data-shape="mineral"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 0; }
-[data-shape="mineral"] .tile { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); --edge: var(--tile-border);
+html[data-shape="mineral"] .row:nth-child(n) .tile:nth-child(n):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 0; }
+html[data-shape="mineral"] .tile:not(.pv *), .pv[data-shape="mineral"] .tile { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); --edge: var(--tile-border);
   border: 0; border-radius: 0; clip-path: var(--mp); background: var(--edge); box-shadow: none; }
-[data-shape="mineral"] .tile[data-s="filled"] { --edge: var(--tile-border-filled); }
-[data-shape="mineral"] .tile::before { inset: var(--tile-w); clip-path: var(--mp); }
-[data-shape="mineral"] .tile:not([data-s])::before, [data-shape="mineral"] .tile[data-s="filled"]::before { background: var(--tile-bg, transparent); }
-[data-shape="mineral"] .tile[data-s="correct"]::before, [data-shape="mineral"] .tile[data-s="present"]::before,
-[data-shape="mineral"] .tile[data-s="absent"]::before, [data-shape="mineral"] .tile[data-s="half"]::before { inset: 0; clip-path: none; }
-[data-shape="mineral"] .row .tile:nth-child(5n+1) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
-[data-shape="mineral"] .row .tile:nth-child(5n+2) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
-[data-shape="mineral"] .row .tile:nth-child(5n+3) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
-[data-shape="mineral"] .row .tile:nth-child(5n+4) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
-[data-shape="mineral"] .row .tile:nth-child(5n+5) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
-[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+1) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
-[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+2) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
-[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+3) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
-[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+4) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
-[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+5) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
+html[data-shape="mineral"] .tile[data-s="filled"]:not(.pv *), .pv[data-shape="mineral"] .tile[data-s="filled"] { --edge: var(--tile-border-filled); }
+html[data-shape="mineral"] .tile:not(.pv *)::before, .pv[data-shape="mineral"] .tile::before { inset: var(--tile-w); clip-path: var(--mp); }
+html[data-shape="mineral"] .tile:not([data-s]):not(.pv *)::before, .pv[data-shape="mineral"] .tile:not([data-s])::before, html[data-shape="mineral"] .tile[data-s="filled"]:not(.pv *)::before, .pv[data-shape="mineral"] .tile[data-s="filled"]::before { background: var(--tile-bg, transparent); }
+html[data-shape="mineral"] .tile[data-s="correct"]:not(.pv *)::before, .pv[data-shape="mineral"] .tile[data-s="correct"]::before, html[data-shape="mineral"] .tile[data-s="present"]:not(.pv *)::before, .pv[data-shape="mineral"] .tile[data-s="present"]::before,
+html[data-shape="mineral"] .tile[data-s="absent"]:not(.pv *)::before, .pv[data-shape="mineral"] .tile[data-s="absent"]::before, html[data-shape="mineral"] .tile[data-s="half"]:not(.pv *)::before, .pv[data-shape="mineral"] .tile[data-s="half"]::before { inset: 0; clip-path: none; }
+html[data-shape="mineral"] .row .tile:nth-child(5n+1):not(.pv *), .pv[data-shape="mineral"] .row .tile:nth-child(5n+1) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
+html[data-shape="mineral"] .row .tile:nth-child(5n+2):not(.pv *), .pv[data-shape="mineral"] .row .tile:nth-child(5n+2) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
+html[data-shape="mineral"] .row .tile:nth-child(5n+3):not(.pv *), .pv[data-shape="mineral"] .row .tile:nth-child(5n+3) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
+html[data-shape="mineral"] .row .tile:nth-child(5n+4):not(.pv *), .pv[data-shape="mineral"] .row .tile:nth-child(5n+4) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
+html[data-shape="mineral"] .row .tile:nth-child(5n+5):not(.pv *), .pv[data-shape="mineral"] .row .tile:nth-child(5n+5) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
+html[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+1):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+1) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
+html[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+2):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+2) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
+html[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+3):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+3) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
+html[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+4):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+4) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
+html[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+5):not(.pv *), .pv[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+5) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
 /* il ritaglio taglia anche le ombre: quella a terra la dà la riga (non si applica in Ridotti/Piatti, vedi sotto) */
-[data-shape="mineral"] .row { filter: drop-shadow(0 4px 4px rgb(var(--sh, 0 0 0) / .34)); }
-[data-shape="mineral"] .tile.cursor { animation: zcursor 1.05s ease-in-out infinite; }
+html[data-shape="mineral"] .row:not(.pv *), .pv[data-shape="mineral"] .row { filter: drop-shadow(0 4px 4px rgb(var(--sh, 0 0 0) / .34)); }
+html[data-shape="mineral"] .tile.cursor:not(.pv *), .pv[data-shape="mineral"] .tile.cursor { animation: zcursor 1.05s ease-in-out infinite; }
 @keyframes zcursor { 0%, 100% { background-color: var(--tile-border); } 50% { background-color: var(--correct); } }
 
 /* ---------- EFFETTI ----------
@@ -80,7 +82,8 @@ html[data-effects="reduced"] body, .pv[data-effects="reduced"] {
   background: radial-gradient(ellipse 50% 50% at 10% 5%, color-mix(in srgb, var(--glow-a, transparent) 40%, transparent), transparent),
               radial-gradient(ellipse 50% 50% at 95% 95%, color-mix(in srgb, var(--glow-b, transparent) 40%, transparent), transparent), var(--bg); }
 :is(html, .pv)[data-effects="reduced"] .sheet { box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
-[data-shape="mineral"][data-effects="reduced"] .row { filter: drop-shadow(0 1px 1px rgb(var(--sh, 0 0 0) / .3)); }
+:is(html, .pv)[data-effects="reduced"] :is(#tension, #rim) { display: none; }      /* «niente aloni»: anche quelli ai bordi dello schermo */
+html[data-shape="mineral"][data-effects="reduced"] .row:not(.pv *), .pv[data-shape="mineral"][data-effects="reduced"] .row { filter: drop-shadow(0 1px 1px rgb(var(--sh, 0 0 0) / .3)); }
 
 /* Piatti: colori pieni, nessuna sfumatura, ombra, alone o lucido. I bordi, i simboli e il contrasto restano quelli scelti. */
 :is(html, .pv)[data-effects="flat"], :is(html, .pv)[data-effects="flat"] .tile, :is(html, .pv)[data-effects="flat"] .key {
@@ -99,7 +102,7 @@ html[data-effects="reduced"] body, .pv[data-effects="reduced"] {
 :is(html, .pv)[data-effects="flat"] .lvl-bar i { background: var(--lc); }
 :is(html, .pv)[data-effects="flat"] .sf-svg, :is(html, .pv)[data-effects="flat"] .heat { filter: none; }
 :is(html, .pv)[data-effects="flat"] :is(#tension, #rim) { display: none; }
-[data-shape="mineral"][data-effects="flat"] .row { filter: none; }
+html[data-shape="mineral"][data-effects="flat"] .row:not(.pv *), .pv[data-shape="mineral"][data-effects="flat"] .row { filter: none; }
 
 /* ---------- TONI ATTENUATI: stessa luminosita', croma ridotto (il testo sopra i colori resta leggibile) ---------- */
 @supports (color: oklch(from red l c h)) {
@@ -125,19 +128,32 @@ html[data-effects="reduced"] body, .pv[data-effects="reduced"] {
 /* =====================================================================================
    SCHERMATA «Personalizza l'aspetto» (Impostazioni -> Personalizza l'aspetto)
    ===================================================================================== */
-.lookrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 2px 0 0; padding: 12px 14px; text-align: left; font: inherit; color: var(--fg);
-  background: color-mix(in srgb, var(--fg) 4%, transparent); border: 2px solid var(--line); border-radius: var(--btn-radius, 14px); cursor: pointer; }
+.lookrow { display: block; width: 100%; margin: 0 0 14px; padding: 12px 14px 13px; text-align: left; font: inherit; color: var(--fg); cursor: pointer;
+  border: 2px solid var(--correct); border-radius: var(--btn-radius, 16px);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--correct) 26%, var(--sheet)), color-mix(in srgb, var(--present) 22%, var(--sheet))); }
+html[data-effects="flat"] .lookrow { background: color-mix(in srgb, var(--correct) 16%, var(--sheet)); }
 .lookrow:hover { border-color: var(--fg); }
-.lookrow b { display: block; font-size: 15px; }
-.lookrow small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.3; color: var(--muted); }
-.lookrow .chev { flex: none; font-size: 26px; line-height: 1; color: var(--muted); }
-.lookrow em { font-style: normal; font-weight: 800; color: var(--fg); }
+.lookrow .lk-top { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; }
+.lookrow .lk-tiles { flex: none; }
+.lookrow .lk-tiles .grid { display: block; margin: 0; padding: 0; width: auto; height: auto; --tile: 30px; --tile-w: 2px; }
+.lookrow .lk-tiles .row { display: flex; gap: 3px; }
+.lookrow .lk-now { margin-left: auto; padding: 4px 11px; border-radius: 999px; background: var(--correct); color: var(--on-correct); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.lookrow .lk-now em { font-style: normal; font-weight: 900; }
+.lookrow .chev { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--fg); color: var(--sheet); font-size: 22px; line-height: 1; padding-bottom: 2px; }
+.lookrow b { display: block; font-size: 17px; line-height: 1.2; }
+.lookrow small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.lookrow small strong { color: var(--fg); }
 
-.sheet.look { padding: 12px 14px 14px; max-height: calc((100dvh - 24px) / var(--s)); }
-.look h2 { margin: 30px 0 8px; padding: 0; font-size: 16px; line-height: 1.15; }
-.look .lback { position: absolute; left: 4px; top: 4px; z-index: 6; display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 9px 10px; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.look .lback span { font-size: 22px; line-height: .8; }
-.look .close { right: 4px; top: 4px; }
+.sheet.look { display: flex; flex-direction: column; overflow: hidden; padding: 0; max-height: calc((100dvh - 24px) / var(--s)); }
+.look .lhead { position: relative; flex: none; display: flex; align-items: center; justify-content: flex-start; min-height: 46px; padding: 6px 52px 6px 50px; border-bottom: 1px solid var(--line); }
+.look .lhead h2 { margin: 0; padding: 0; font-size: 16px; line-height: 1.15; text-align: left; text-indent: 0; }
+.look .lhead .lback { position: absolute; left: 4px; top: 5px; z-index: 6; display: grid; place-items: center; width: 38px; height: 36px; background: none; border: 0; border-radius: 50%; padding: 0; color: var(--fg); font: inherit; cursor: pointer; }
+.look .lback span { font-size: 34px; line-height: 1; padding-bottom: 5px; }
+.look .lhead .close { right: 6px; top: 6px; z-index: 6; }
+.look .lbody { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 14px 14px; }
+.look .lbody::-webkit-scrollbar { width: 12px; }
+.look .lbody::-webkit-scrollbar-track { background: transparent; margin: 8px 0; }
+.look .lbody::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--fg) 30%, transparent); background-clip: content-box; border: 4px solid transparent; border-radius: 999px; }
 .zlive { --tile-w: 2.2px; --tile: 29px; --kw: 27px; --key-h: 28px; position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 7px 6px 6px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); pointer-events: none; }
 .zlive .grid { display: grid; grid-template-rows: none; gap: 4px; justify-content: center; margin: 0; padding: 0; width: auto; height: auto; --tile: 29px; }
 .zlive .row { display: flex; gap: 4px; }
@@ -171,3 +187,4 @@ html[data-effects="reduced"] body, .pv[data-effects="reduced"] {
 
 .look .hint#look-h-preset { min-height: 2.5em; margin: 6px 2px 0; }
 @media (max-width: 340px) { .look .seg3 button { font-size: 11.5px; letter-spacing: -.01em; } }
+@media (max-height: 560px) { .zlive { position: static; } }      /* schermi corti / orizzontale: l'anteprima scorre col resto, la testata resta fissa */
