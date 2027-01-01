@@ -415,20 +415,45 @@
   /* ombra delle lettere sulle tessere: chiara se la lettera e' scura (rilievo), scura se la lettera e' chiara */
   function inkShadows() {
     var h = document.documentElement, p = document.createElement('i');
-    p.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:0';
+    p.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:0;height:0;transition:none!important;animation:none!important';   // niente transizioni: con animazioni spente (.01ms) la lettura subito dopo il cambio darebbe ancora il colore precedente
     document.body.appendChild(p);
     var DARK = '0 1px 0 rgb(0 0 0 / .26), 0 2px 5px rgb(0 0 0 / .24)', LIGHT = '0 1px 0 rgb(255 255 255 / .42), 0 -1px 0 rgb(0 0 0 / .08)';
     var KDARK = '0 1px 0 rgb(255 255 255 / .22)', KLIGHT = '0 1px 1px rgb(0 0 0 / .3)';   // tasti: testo scuro = rilievo chiaro sotto; testo chiaro = ombra sotto
     function lin(v) { v /= 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }
+    /* colore calcolato -> [r,g,b] in sRGB, qualunque formato restituisca il browser (rgb, oklch, oklab, color()...) */
+    function okRgb(L, a, b) {
+      var l = L + .3963377774 * a + .2158037573 * b, m = L - .1055613458 * a - .0638541728 * b, s = L - .0894841775 * a - 1.291485548 * b;
+      l = l * l * l; m = m * m * m; s = s * s * s;
+      var lr = [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s];
+      return lr.map(function (v) { v = Math.max(0, Math.min(1, v)); return 255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055); });
+    }
+    var cvx;
+    function toRgb(s, fb) {
+      var m = /^rgba?\(([^)]*)\)/.exec(s), n;
+      if (m) { n = m[1].match(/[\d.]+/g); if (n && n.length >= 3) return n.slice(0, 3).map(Number); }
+      try {      // canvas: converte in sRGB qualunque colore che il browser sa leggere; se lo rifiuta la tinta resta quella di controllo
+        if (!cvx) { var cv = document.createElement('canvas'); cv.width = cv.height = 1; cvx = cv.getContext('2d', { willReadFrequently: true }); }
+        if (cvx) {
+          cvx.clearRect(0, 0, 1, 1); cvx.fillStyle = '#010203'; cvx.fillStyle = s;
+          if (cvx.fillStyle !== '#010203') { cvx.fillRect(0, 0, 1, 1); var d = cvx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2]]; }
+        }
+      } catch (e) { /* si prova a mano */ }
+      m = /^ok(lch|lab)\(([^)]*)\)/.exec(s);      // a mano, per i browser senza colori in canvas
+      if (m) {
+        n = m[2].split('/')[0].trim().split(/[\s,]+/).map(parseFloat);
+        if (n.length >= 3 && n.every(isFinite)) { if (m[1] === 'lch') { var hh = n[2] * Math.PI / 180; n = [n[0], n[1] * Math.cos(hh), n[1] * Math.sin(hh)]; } return okRgb(n[0], n[1], n[2]); }
+      }
+      return fb;
+    }
     [['correct', '--on-correct'], ['present', '--on-present'], ['absent', '--on-absent'], ['base', '--fg'], ['lk-correct', '--k-correct-fg'], ['lk-present', '--k-present-fg'], ['lk-base', '--k-unused-fg']].forEach(function (x) {
       p.style.color = 'var(' + x[1] + ')';
-      var c = (getComputedStyle(p).color.match(/[\d.]+/g) || [255, 255, 255]).map(Number);
+      var c = toRgb(getComputedStyle(p).color, [255, 255, 255]);
       var L = .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]);
       h.style.setProperty(x[0].indexOf('lk-') === 0 ? '--' + x[0] : '--ls-' + x[0], L > .4 ? (x[0].indexOf('lk-') === 0 ? KDARK : DARK) : (x[0].indexOf('lk-') === 0 ? KLIGHT : LIGHT));
       var hk = { correct: '--hk-c', present: '--hk-p', 'lk-correct': '--hk-kc', 'lk-present': '--hk-kp' }[x[0]]; if (hk) h.style.setProperty(hk, L > .4 ? '.3' : '1');   // inchiostro chiaro: meno luce sopra
     });
     /* tessera e tasto "mezzi colori": l'inchiostro e' quello che resta piu' leggibile su tutte e due le meta' */
-    function rgbOf(css) { p.style.color = css; return (getComputedStyle(p).color.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number); }
+    function rgbOf(css) { p.style.color = css; return toRgb(getComputedStyle(p).color, [128, 128, 128]); }
     function lumOf(c) { return .2126 * lin(c[0]) + .7152 * lin(c[1]) + .0722 * lin(c[2]); }
     function crOf(a, b) { var x = lumOf(a), y = lumOf(b); if (x < y) { var t = x; x = y; y = t; } return (x + .05) / (y + .05); }
     function mixC(c, t, k) { return c.map(function (v, i) { return v + (t[i] - v) * k; }); }
@@ -585,6 +610,7 @@
   function syncLook(lk) {
     var now = $('look-now'); if (now) now.textContent = lookName(lk);
     if (!lookBound && $('btn-look')) lookBind();
+    var hf = $('halo-fx'); if (hf) hf.hidden = lk.effects === 'original';      // la nota sta nelle Impostazioni: va aggiornata anche se la schermata «Personalizza» non è ancora stata aperta
     if (!lookBuilt) return;
     var isO = lookSame(lk, LOOK_ORIG), isZ = lookSame(lk, LOOK_ZEN), cu = settings.custom && lookClean(settings.custom);
     Array.prototype.forEach.call(document.querySelectorAll('#modal-look button[data-dim]'), function (b) {
@@ -597,7 +623,6 @@
     $('look-p-custom').setAttribute('aria-pressed', String(!isO && !isZ)); $('look-p-custom').disabled = !cu && (isO || isZ);
     $('look-muted').checked = lk.muted; $('look-muted').disabled = !MUTED_OK;
     $('look-muted-note').textContent = MUTED_OK ? 'colori un po’ meno accesi, stessa leggibilità' : 'non disponibile su questo browser (serve un browser più recente)';
-    $('halo-fx').hidden = lk.effects === 'original';
     $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone e suoni: con «Originale» o «Personalizzato» tornano come prima.' : 'Le tue scelte qui sotto.';
     function sub(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].sub; return ''; }
     $('look-h-font').textContent = sub(LOOK_FONTS, lk.font); $('look-h-shape').textContent = sub(LOOK_SHAPES, lk.shape); $('look-h-eff').textContent = sub(LOOK_EFFECTS, lk.effects);
