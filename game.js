@@ -277,21 +277,25 @@
     if (ms.newly.length) putMeta();
     return ms.newly;
   }
-  function pruneMedals() {      // toglie le medaglie non giustificate dai dati (es. medaglie della parola del giorno sbloccate con l'infinita prima della regola nuova); prima salva una copia
-    if (!on('medals')) return 0;
-    var ms = PG.medalStatus(buildH(), ctxP()), ok = {}, gone = [];
-    ms.list.forEach(function (m) { if (m.satisfied) ok[m.id] = 1; });
-    Object.keys(META.medals).forEach(function (id) { if (!ok[id]) gone.push(id); });
-    if (gone.length) {
-      try { localStorage.setItem(SK + 'backup_medaglie', JSON.stringify({ at: new Date().toISOString(), medals: META.medals, tolte: gone })); } catch (e) { }
-      gone.forEach(function (id) { delete META.medals[id]; });
-      store(SK + 'meta', META);      // subito nel salvataggio: altrimenti l'unione con le altre schede (syncStored) le rimetterebbe
+  function medalRestore() {     /* Le medaglie sono PERMANENTI: qui (e altrove) non se ne toglie nessuna.
+       Una sola volta rimette quelle tolte dalla pulizia della build del 1 gennaio (salvata in `backup_medaglie`): unione con la data piu' vecchia, solo ID e date valide,
+       senza avvisi, senza XP. Il backup non si tocca. La versione del salvataggio passa a 4 solo dopo che l'unione e' riuscita. */
+    if (LOCKED || !on('medals')) return;
+    var v = META.v || 0;
+    if (v >= 4) return;
+    if (v === 3) {      // stato lasciato dalla build con la pulizia: solo li' puo' esserci un backup da recuperare
+      var bk = null;
+      try { var raw = localStorage.getItem(SK + 'backup_medaglie'); bk = raw ? JSON.parse(raw) : null; } catch (e) { return; }      // backup illeggibile: si riprova al prossimo avvio, niente e' perso
+      var src = bk && typeof bk === 'object' && bk.medals && typeof bk.medals === 'object' ? bk.medals : null, back = 0;
+      if (src) Object.keys(src).forEach(function (id) {
+        var d = src[id];
+        if (!medalById(id) || typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d + 'T12:00:00Z'))) return;
+        if (!META.medals[id]) back++;
+        if (!META.medals[id] || d < META.medals[id]) META.medals[id] = d;
+      });
+      if (back) store(SK + 'meta', META);      // subito nel salvataggio, prima dell'unione con le altre schede
     }
-    return gone.length;
-  }
-  function medalRuleMigrate() {     // una volta sola: le medaglie della parola del giorno contano solo la parola del giorno
-    if (LOCKED || !on('medals') || (META.v || 0) >= 3) return;
-    pruneMedals(); META.v = 3; putMeta();
+    META.v = 4; putMeta();
   }
   function xpNow() { return on('xp') ? PG.xpOf(buildH()).xp : 0; }
   function medalLines(ids) {     // righe dell'avviso per le medaglie appena sbloccate (al massimo due nomi, poi "altre N")
@@ -1631,7 +1635,7 @@
     T.rows = L.today.rows; T.status = L.today.status; T.counted = L.today.counted;
     Object.keys(H.daily).forEach(function (n) { D.stats.hist[n] = H.daily[n].k; if (H.daily[n].r) D.stats.g[n] = H.daily[n].r.slice(); if (H.daily[n].t !== undefined) D.stats.t[n] = H.daily[n].t; else delete D.stats.t[n]; });
     INF.games = H.inf; INF.legacy = H.infLegacy; META.medals = H.medals; META.counters = H.counters;
-    recompute(D.stats); refreshInf(); pruneMedals(); evalMedals();
+    recompute(D.stats); refreshInf(); evalMedals();
     return ch;
   }
   window.__parlytaProg = PG;
@@ -1734,7 +1738,7 @@
   function init() {
     if (LOCKED) document.body.classList.add('locked');
     if (TEST) $('proof').hidden = false;
-    if (PG) { migrate(); ensureShapes(); if (!LOCKED) restoreFromHist(); refreshInf(); medalRuleMigrate(); evalMedals(); }
+    if (PG) { migrate(); ensureShapes(); if (!LOCKED) restoreFromHist(); refreshInf(); medalRestore(); evalMedals(); }
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi
