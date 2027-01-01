@@ -9,6 +9,7 @@ Sito statico (HTML + JavaScript), nessun server: gira su GitHub Pages.
 - Le lettere accentate `à è ì ò ù` sono lettere a sé (*città* ≠ *citta*). Da tastiera fisica anche `é í á ó ú` valgono come `è ì à ò ù`. A fine partita la parola compare con l'accento corretto.
 - Ogni soluzione ha una definizione, mostrata a fine partita. Per le forme (plurali, femminili, voci verbali) la definizione dice di quale parola sono e che cosa significa quella parola. Se una parola ha più significati compaiono tutti (fino a 12; il primo in evidenza, gli altri sotto «Altri significati»), anche i sensi di forme omografe (per es. *sfili*: voce di *sfilare* e di *sfilata*). Le parole il cui significato non era verificabile non sono tra le soluzioni (restano accettate come tentativi).
 - Animazioni: nelle impostazioni si scelgono *Attive* (predefinito), *Sistema* (segue l'impostazione del dispositivo) o *Spente*.
+- Aspetto: carattere, forma delle caselle, effetti e toni sono personalizzabili (vedi «Personalizza l'aspetto e Modalità Zen»).
 - Tastiera classica: Invio a sinistra e Canc a destra della riga `z x c v b n m`, sotto la riga con le lettere accentate.
 - La condivisione dei risultati usa lo stesso formato di Par🇮🇹le: `PARL🌶️TA nº N • X/6` + riga vuota + griglia di emoji (il peperoncino sostituisce la Y).
 
@@ -121,7 +122,22 @@ Codice e dati sono distribuiti con licenza GPL 3 (file `LICENSE`).
 
 **Identità del sito (non coperta dalla GPL).** © 2027 PARLYTA. Il nome PARLYTA, il logo (`img/logo.webp`), la mascotte e le illustrazioni (`img/`, `bg/`), i colori, le animazioni, i suoni e l'esperienza visiva e multimediale nel suo insieme, la voce della mascotte (`data/battute.js`) sono ideati e progettati da Alessio Militello, tutti i diritti riservati. La GPL 3 vale per il codice e per i dati derivati dai dizionari come indicato in `LICENSE`, ma non concede diritti sul nome, sul marchio e sull'identità visiva: chi riusa il codice non può presentare una copia come PARLYTA né riusare logo, mascotte e illustrazioni. Nel sito la nota sta in Impostazioni → Crediti e diritti.
 
+I caratteri (Fraunces, Atkinson Hyperlegible, Source Serif 4, Space Grotesk, IBM Plex Mono) sono distribuiti con licenza SIL Open Font License 1.1; i testi sono in `fonts/OFL-*.txt`.
+
 Le definizioni derivate dal Wikizionario restano sotto CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/deed.it); fonte: https://it.wiktionary.org/.
+
+## Personalizza l'aspetto e Modalità Zen
+
+Impostazioni → «Personalizza l'aspetto» apre una schermata con anteprima viva e tre scelte indipendenti, più un interruttore:
+
+1. **Carattere**: Originale (Fraunces), Elegante (Source Serif 4), Lineare (Atkinson Hyperlegible), Creativo (Space Grotesk), Mono (IBM Plex Mono).
+2. **Forma delle caselle**: Ciottoli (originale), Cerchi, Morbido (quadrato arrotondato), Quadrato, Minerali (poligoni fissi, non casuali).
+3. **Effetti grafici**: Originali, Ridotti (niente aloni, lucido né ombre sulle lettere) o Piatti (colori pieni, nessuna sfumatura, ombra o alone).
+4. **Toni attenuati**: stessa luminosità, colori di stato un po' meno accesi (il contrasto del testo resta quello degli stili normali).
+
+I preset sono tre: *Originale* (il gioco com'è), *Modalità Zen* (Atkinson + Morbido + Piatti + Toni attenuati, e in più spegne animazioni, alone ai bordi, suoni e vibrazione) e *Personalizzato* (l'ultima combinazione scelta a mano). Tornando a *Originale* si ritrovano animazioni, alone e suoni com'erano prima di Zen, a meno che nel frattempo siano stati cambiati a mano. Tema, stile (palette), alto contrasto e simboli restano indipendenti e si combinano con tutto.
+
+Come funziona: quattro attributi sull'elemento `<html>` (`data-font`, `data-shape`, `data-effects`, `data-muted`), salvati in `parlyta:settings` (`font`, `shape`, `effects`, `muted`; valori sconosciuti tornano a quelli originali). Le regole stanno in `zen.css`, caricato dopo `style.css`: ai valori «Originale» non si applica nessuna regola. I caratteri sono file locali (`fonts/*.woff2`, sottoinsieme latino con à è é ì ò ù) e si scaricano solo se scelti; licenza SIL OFL 1.1 (`fonts/OFL-*.txt`), separata dalla GPL del codice.
 
 ## Accessibilità
 

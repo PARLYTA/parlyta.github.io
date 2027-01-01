@@ -25,8 +25,9 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="img/neutral.webp">
-<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0')}catch(e){}</script>
+<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="zen.css">
 </head>
 <body>
 <div id="app">
@@ -168,6 +169,11 @@
       <button type="button" data-p="classico"><span class="sw"><i></i><i></i></span>Classico</button>
       <button type="button" data-p="laguna"><span class="sw"><i></i><i></i></span>Laguna</button>
     </div>
+    <h3>Carattere e forme</h3>
+    <button type="button" class="lookrow" id="btn-look" aria-haspopup="dialog">
+      <span><b>Personalizza l’aspetto</b><small>carattere, caselle, effetti · <em id="look-now">Originale</em><br>con «Modalità Zen» un aspetto più calmo, in un tocco</small></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>
     <h3>Animazioni</h3>
     <div class="seg" id="seg-anim">
       <button type="button" data-v="on">Attive</button>
@@ -202,7 +208,27 @@
       <summary>Crediti e diritti</summary>
       <p>© 2027 PARLYTA — nome PARLYTA, logo, illustrazioni, mascotte, colori, animazioni e tutta l'esperienza visiva e multimediale del gioco. Ideato e progettato da Alessio Militello. Tutti i diritti riservati.</p>
       <p>Definizioni dal <a href="https://it.wiktionary.org/" target="_blank" rel="noopener">Wikizionario</a> (CC BY-SA 4.0), con alcune definizioni redazionali. Elenco delle parole: dizionario italiano di <a href="https://www.libreoffice.org/" target="_blank" rel="noopener">LibreOffice</a> (GPL 3), Wikizionario. <a href="LICENSE" target="_blank" rel="noopener">Licenza (GPL 3)</a>.</p>
+      <p>Caratteri: Fraunces, Atkinson Hyperlegible (Braille Institute), Source Serif 4, Space Grotesk e IBM Plex Mono, tutti con licenza SIL Open Font License 1.1 (testi delle licenze: file OFL-*.txt nella cartella fonts del sito).</p>
     </details>
+  </div>
+</div>
+
+<div class="modal" id="modal-look" hidden role="dialog" aria-modal="true" aria-labelledby="look-title">
+  <div class="sheet look">
+    <button class="lback" id="look-back" type="button"><span aria-hidden="true">‹</span>Impostazioni</button>
+    <button class="close" data-close aria-label="Chiudi">✕</button>
+    <h2 id="look-title">Personalizza l’aspetto</h2>
+    <div class="zlive" id="look-live" aria-hidden="true"></div>
+    <div class="seg3" role="group" aria-label="Stile pronto">
+      <button type="button" id="look-p-orig">Originale</button>
+      <button type="button" id="look-p-zen">Modalità Zen</button>
+      <button type="button" id="look-p-custom">Personalizzato</button>
+    </div>
+    <p class="hint" id="look-h-preset"></p>
+    <div class="zgrp"><h3 class="zh"><i aria-hidden="true">1</i>Carattere</h3><div class="sw5" id="look-g-font" role="group" aria-label="Carattere"></div><p class="hint" id="look-h-font"></p></div>
+    <div class="zgrp"><h3 class="zh"><i aria-hidden="true">2</i>Forma delle caselle</h3><div class="sw5" id="look-g-shape" role="group" aria-label="Forma delle caselle"></div><p class="hint" id="look-h-shape"></p></div>
+    <div class="zgrp"><h3 class="zh"><i aria-hidden="true">3</i>Effetti grafici</h3><div class="seg3" id="look-g-eff" role="group" aria-label="Effetti grafici"></div><p class="hint" id="look-h-eff"></p>
+      <label class="zsw"><span>Toni attenuati<small>colori un po’ meno accesi, stessa leggibilità</small></span><input type="checkbox" id="look-muted"></label></div>
   </div>
 </div>
 

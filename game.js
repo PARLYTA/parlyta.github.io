@@ -163,7 +163,8 @@
   }
 
   /* ---------- stato ---------- */
-  var settings = store('parlyta:settings') || {};
+  var settings = store('parlyta:settings');
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) settings = {};
   if (settings.theme === undefined && settings.dark !== undefined) settings.theme = settings.dark ? 'dark' : 'light';
   var state = store(SK + 'state');
   if (!state || state.n !== N_TODAY || state.word !== SOL.word) state = { n: N_TODAY, word: SOL.word, rows: [], status: 'playing', counted: false };
@@ -466,13 +467,130 @@
     Array.prototype.forEach.call(document.querySelectorAll('#pal button'), function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-p') === (settings.palette || 'tramonto')));
     });
+    var lk = lookOf(); h.setAttribute('data-font', lk.font); h.setAttribute('data-shape', lk.shape); h.setAttribute('data-effects', lk.effects);
+    if (lk.muted) h.setAttribute('data-muted', '1'); else h.removeAttribute('data-muted');
     inkShadows();
+    syncLook(lk);
     $('set-contrast').checked = !!settings.contrast;
     $('set-marks').checked = !!settings.marks;
     $('set-sound').checked = !!settings.sound;
     SND.enable(!!settings.sound);
   }
-  function setSetting(k, v) { settings[k] = v; store('parlyta:settings', settings); applySettings(); }
+  function setSetting(k, v) {
+    settings[k] = v;
+    if (k === 'anim' || k === 'halo' || k === 'sound') delete settings.zenPrev;    // scelta a mano: «Originale» non la sovrascrive piu'
+    store('parlyta:settings', settings); applySettings();
+  }
+
+  /* ---------- personalizzazione dell'aspetto (carattere, caselle, effetti, toni; preset «Modalità Zen») ---------- */
+  var LOOK_FONTS = [
+    { id: 'fraunces', lab: 'Originale', sub: 'Fraunces · serif pieno e morbido (quello di oggi)' },
+    { id: 'source-serif', lab: 'Elegante', sub: 'Source Serif 4 · serif classico, molto meno pesante' },
+    { id: 'atkinson', lab: 'Lineare', sub: 'Atkinson Hyperlegible · senza grazie, pensato per leggere bene' },
+    { id: 'space-grotesk', lab: 'Creativo', sub: 'Space Grotesk · sobrio, con un tocco creativo' },
+    { id: 'plex-mono', lab: 'Mono', sub: 'IBM Plex Mono · ogni lettera larga uguale' }
+  ];
+  var LOOK_SHAPES = [
+    { id: 'pebble', lab: 'Ciottoli', sub: 'Ciottoli · come oggi' },
+    { id: 'circle', lab: 'Cerchi', sub: 'Cerchi regolari' },
+    { id: 'squircle', lab: 'Morbido', sub: 'Quadrato arrotondato · angoli morbidi, forma pulita' },
+    { id: 'square', lab: 'Quadrato', sub: 'Quadrati · angoli quasi vivi' },
+    { id: 'mineral', lab: 'Minerali', sub: 'Minerali · sfaccettati e irregolari, ma sempre uguali (non casuali)' }
+  ];
+  var LOOK_EFFECTS = [
+    { id: 'original', lab: 'Originali', sub: 'Sfumature, luci, ombre e aloni come oggi.' },
+    { id: 'reduced', lab: 'Ridotti', sub: 'Niente aloni, lucido né ombre sulle lettere: resta una sfumatura leggera.' },
+    { id: 'flat', lab: 'Piatti', sub: 'Colori pieni: nessuna sfumatura, ombra o alone.' }
+  ];
+  var LOOK_ORIG = { font: 'fraunces', shape: 'pebble', effects: 'original', muted: false };
+  var LOOK_ZEN = { font: 'atkinson', shape: 'squircle', effects: 'flat', muted: true };
+  function lookId(list, v, d) { for (var i = 0; i < list.length; i++) if (list[i].id === v) return v; return d; }
+  function lookClean(o) {        // valori sconosciuti o rovinati -> quelli originali
+    o = (o && typeof o === 'object') ? o : {};
+    return { font: lookId(LOOK_FONTS, o.font, 'fraunces'), shape: lookId(LOOK_SHAPES, o.shape, 'pebble'), effects: lookId(LOOK_EFFECTS, o.effects, 'original'), muted: o.muted === true };
+  }
+  function lookOf() { return lookClean(settings); }
+  function lookSame(a, b) { return a.font === b.font && a.shape === b.shape && a.effects === b.effects && a.muted === b.muted; }
+  function lookSet(o) { o = lookClean(o); settings.font = o.font; settings.shape = o.shape; settings.effects = o.effects; settings.muted = o.muted; }
+  function lookCommit() {
+    var lk = lookOf();
+    if (!lookSame(lk, LOOK_ORIG) && !lookSame(lk, LOOK_ZEN)) settings.custom = lk;     // ultimo stile personalizzato: ci si torna dal preset
+    store('parlyta:settings', settings); applySettings();
+  }
+  function lookPreset(id) {
+    var lk = lookOf();
+    if (id === 'zen') {
+      if (!lookSame(lk, LOOK_ZEN) && !settings.zenPrev) settings.zenPrev = { anim: settings.anim || 'on', halo: settings.halo || 'auto', sound: !!settings.sound };
+      lookSet(LOOK_ZEN); settings.anim = 'off'; settings.halo = 'off'; settings.sound = false;     // Zen: niente animazioni, alone, suoni e vibrazione
+    } else if (id === 'orig') {
+      lookSet(LOOK_ORIG);
+      var zp = settings.zenPrev;
+      if (zp && typeof zp === 'object') {       // si rimettono le impostazioni che c'erano prima di Zen
+        settings.anim = lookId([{ id: 'on' }, { id: 'auto' }, { id: 'off' }], zp.anim, 'on');
+        settings.halo = lookId([{ id: 'auto' }, { id: 'soft' }, { id: 'full' }, { id: 'off' }], zp.halo, 'auto');
+        settings.sound = zp.sound === true;
+      }
+      delete settings.zenPrev;
+    } else if (id === 'custom' && settings.custom) lookSet(settings.custom);
+    lookCommit();
+  }
+  var lookBuilt = false;
+  function lookBuild() {
+    lookBuilt = true;
+    var live = '<div class="grid" role="presentation">';
+    function tl(ch, st, cur) { return '<div class="tile' + (cur ? ' cursor' : '') + '"' + (st ? ' data-s="' + st + '"' : '') + '>' + ch + '</div>'; }
+    function rw(w, s, cur) { var h = '<div class="row">'; for (var i = 0; i < 5; i++) h += tl(w[i] || '', s[i] || '', cur === i); return h + '</div>'; }
+    live += rw('piano', ['absent', 'present', 'absent', 'absent', 'absent']) + rw('caffè', ['correct', 'correct', 'half', 'absent', 'present']) + rw('cam', ['filled', 'filled', 'filled'], 3) + '</div><div class="krow">';
+    'qwertyuiop'.split('').forEach(function (c) { var st = { r: 'absent', t: 'present', i: 'present', o: 'absent', p: 'absent' }[c]; live += '<button type="button" class="key' + (st ? ' ' + st : '') + '" tabindex="-1" disabled>' + c + '</button>'; });
+    $('look-live').innerHTML = live + '</div>';
+    function sw(host, list, dim, inner) {
+      var el = $(host);
+      list.forEach(function (o) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = dim === 'effects' ? '' : 'swb'; b.setAttribute('data-dim', dim); b.setAttribute('data-id', o.id);
+        b.innerHTML = inner(o) + '<span class="lab">' + o.lab + '</span>';
+        b.onclick = function () { settings[dim] = o.id; lookCommit(); };
+        el.appendChild(b);
+      });
+    }
+    sw('look-g-font', LOOK_FONTS, 'font', function (o) { return '<span class="aa" aria-hidden="true" data-font="' + o.id + '">Aa</span>'; });
+    sw('look-g-shape', LOOK_SHAPES, 'shape', function (o) { return '<span class="shp pv" aria-hidden="true" data-shape="' + o.id + '"><span class="grid"><span class="row"><span class="tile" data-s="correct">A</span></span></span></span>'; });
+    sw('look-g-eff', LOOK_EFFECTS, 'effects', function () { return ''; });
+    $('look-p-orig').onclick = function () { lookPreset('orig'); };
+    $('look-p-zen').onclick = function () { lookPreset('zen'); };
+    $('look-p-custom').onclick = function () { lookPreset('custom'); };
+    $('look-muted').onchange = function () { settings.muted = this.checked; lookCommit(); };
+  }
+  var lookBound = false;
+  function lookBind() {
+    lookBound = true;
+    $('btn-look').onclick = function () {      // da Impostazioni alla schermata dell'aspetto, senza perdere il punto dove tornare col focus
+      if (!lookBuilt) { lookBuild(); syncLook(lookOf()); }       // l'anteprima si costruisce solo alla prima apertura
+      var lf = lastFocus; $('modal-settings').hidden = true; show('modal-look'); lastFocus = lf;
+    };
+    $('look-back').onclick = function () {
+      $('modal-look').hidden = true; $('modal-settings').hidden = false;
+      try { $('btn-look').focus({ preventScroll: true }); } catch (e) { }
+    };
+  }
+  function lookName(lk) { return lookSame(lk, LOOK_ORIG) ? 'Originale' : lookSame(lk, LOOK_ZEN) ? 'Modalità Zen' : 'Personalizzato'; }
+  function syncLook(lk) {
+    var now = $('look-now'); if (now) now.textContent = lookName(lk);
+    if (!lookBound && $('btn-look')) lookBind();
+    if (!lookBuilt) return;
+    var isO = lookSame(lk, LOOK_ORIG), isZ = lookSame(lk, LOOK_ZEN), cu = settings.custom && lookClean(settings.custom);
+    Array.prototype.forEach.call(document.querySelectorAll('#modal-look button[data-dim]'), function (b) {
+      var dim = b.getAttribute('data-dim'), id = b.getAttribute('data-id');
+      b.setAttribute('aria-pressed', String(lk[dim] === id));
+      var sp = b.querySelector('.shp');
+      if (sp) { sp.setAttribute('data-font', lk.font); sp.setAttribute('data-effects', lk.effects); if (lk.muted) sp.setAttribute('data-muted', '1'); else sp.removeAttribute('data-muted'); }
+    });
+    $('look-p-orig').setAttribute('aria-pressed', String(isO)); $('look-p-zen').setAttribute('aria-pressed', String(isZ));
+    $('look-p-custom').setAttribute('aria-pressed', String(!isO && !isZ)); $('look-p-custom').disabled = !cu && (isO || isZ);
+    $('look-muted').checked = lk.muted;
+    $('look-h-preset').textContent = isO ? 'Come il gioco è oggi.' : isZ ? 'Carattere lineare, caselle morbide, colori pieni e attenuati. Spegne animazioni, alone e suoni.' : 'Le tue scelte qui sotto.';
+    function sub(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i].sub; return ''; }
+    $('look-h-font').textContent = sub(LOOK_FONTS, lk.font); $('look-h-shape').textContent = sub(LOOK_SHAPES, lk.shape); $('look-h-eff').textContent = sub(LOOK_EFFECTS, lk.effects);
+  }
 
   function toastLines(lines, ms) {      // un solo avviso coordinato (serie, livello...) senza clic obbligatori
     var t = document.createElement('div'); t.className = 'toast rich';

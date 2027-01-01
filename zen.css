@@ -1,0 +1,173 @@
+/* =====================================================================================
+   PARLYTA — Modalità Zen: livello di personalizzazione (font, forma delle caselle, effetti, toni)
+   Si carica DOPO style.css. Tutto passa da attributi data-* (sull'elemento <html> nel gioco, su un
+   contenitore .pv nella pagina di confronto). Ai valori "Originale" nessuna regola si applica: il gioco resta identico.
+     data-font    = fraunces (originale) | source-serif | atkinson | space-grotesk | plex-mono
+     data-shape   = pebble (originale) | circle | squircle | square | mineral
+     data-effects = original | reduced | flat
+     data-muted   = 1  -> toni attenuati (croma dei colori di stato ridotto, stessa luminosita')
+   Font: OFL 1.1, self-hosted, latin (include à è é ì ò ù). Vedi fonts/OFL-*.txt
+   ===================================================================================== */
+
+/* ---------- FONT (si scarica solo quello scelto: il browser carica un @font-face quando serve) ---------- */
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 100 699; font-style: normal; font-display: swap; src: url(fonts/atkinson-400.woff2) format("woff2"); }
+@font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700 900; font-style: normal; font-display: swap; src: url(fonts/atkinson-700.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 100 549; font-style: normal; font-display: swap; src: url(fonts/plexmono-500.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 550 900; font-style: normal; font-display: swap; src: url(fonts/plexmono-600.woff2) format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 100 549; font-style: normal; font-display: swap; src: url(fonts/sourceserif-500.woff2) format("woff2"); }
+@font-face { font-family: "Source Serif 4"; font-weight: 550 900; font-style: normal; font-display: swap; src: url(fonts/sourceserif-600.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 100 549; font-style: normal; font-display: swap; src: url(fonts/spacegrotesk-500.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 550 900; font-style: normal; font-display: swap; src: url(fonts/spacegrotesk-600.woff2) format("woff2"); }
+
+/* --tile-fs e' scelto per avere la stessa altezza di maiuscola di Fraunces (~.378 della casella); --gy centra otticamente la maiuscola */
+[data-font="source-serif"]  { --font-display: "Source Serif 4", "Iowan Old Style", Georgia, serif;                      --font-key: var(--font-display); --tile-weight: 600; --title-weight: 600; --tile-fs: .573; --gy: .02; }
+[data-font="atkinson"]      { --font-display: "Atkinson Hyperlegible", system-ui, "Segoe UI", Arial, sans-serif;          --font-key: var(--font-display); --tile-weight: 700; --title-weight: 700; --tile-fs: .564; --gy: -.005; }
+[data-font="space-grotesk"] { --font-display: "Space Grotesk", system-ui, "Segoe UI", Arial, sans-serif;                  --font-key: var(--font-display); --tile-weight: 600; --title-weight: 600; --tile-fs: .54;  --gy: 0; }
+[data-font="plex-mono"]     { --font-display: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;       --font-key: var(--font-display); --tile-weight: 600; --title-weight: 600; --tile-fs: .54;  --gy: .03; }
+[data-font] .tile { padding-bottom: calc(max(var(--gy, 0), 0) * 2em); padding-top: calc(max(var(--gy, 0) * -1, 0) * 2em); }
+
+/* ---------- FORMA DELLE CASELLE ----------
+   Le regole dei ciottoli (nth-child) hanno specificita' alta: qui si replicano con la stessa struttura per batterle. */
+[data-shape="circle"] .tile, [data-shape="circle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 50%; }
+[data-shape="square"] .tile, [data-shape="square"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 3px; }
+[data-shape="squircle"] .tile, [data-shape="squircle"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 24%; }
+[data-shape="circle"]   { --key-radius: 20px; --sheet-radius: 32px; --btn-radius: 22px; --dot-radius: 50%; }
+[data-shape="square"]   { --key-radius: 4px;  --sheet-radius: 8px;  --btn-radius: 5px;  --dot-radius: 3px; }
+[data-shape="squircle"] { --key-radius: 11px; --sheet-radius: 22px; --btn-radius: 14px; --dot-radius: 28%; }
+[data-shape="mineral"]  { --key-radius: 7px;  --sheet-radius: 12px; --btn-radius: 8px;  --dot-radius: 22%; }
+
+/* Minerali: poligoni fissi (5 varianti, mai casuali). La casella e' ritagliata col poligono; il bordo e' il colore di fondo
+   (--edge) e il riempimento sta in ::before ritagliato con lo stesso poligono, piu' piccolo di --tile-w. */
+[data-shape="mineral"] .row:nth-child(n) .tile:nth-child(n) { border-radius: 0; }
+[data-shape="mineral"] .tile { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); --edge: var(--tile-border);
+  border: 0; border-radius: 0; clip-path: var(--mp); background: var(--edge); box-shadow: none; }
+[data-shape="mineral"] .tile[data-s="filled"] { --edge: var(--tile-border-filled); }
+[data-shape="mineral"] .tile::before { inset: var(--tile-w); clip-path: var(--mp); }
+[data-shape="mineral"] .tile:not([data-s])::before, [data-shape="mineral"] .tile[data-s="filled"]::before { background: var(--tile-bg, transparent); }
+[data-shape="mineral"] .tile[data-s="correct"]::before, [data-shape="mineral"] .tile[data-s="present"]::before,
+[data-shape="mineral"] .tile[data-s="absent"]::before, [data-shape="mineral"] .tile[data-s="half"]::before { inset: 0; clip-path: none; }
+[data-shape="mineral"] .row .tile:nth-child(5n+1) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
+[data-shape="mineral"] .row .tile:nth-child(5n+2) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
+[data-shape="mineral"] .row .tile:nth-child(5n+3) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
+[data-shape="mineral"] .row .tile:nth-child(5n+4) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
+[data-shape="mineral"] .row .tile:nth-child(5n+5) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
+[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+1) { --mp: polygon(6% 10%, 40% 0, 90% 4%, 100% 34%, 98% 86%, 60% 100%, 10% 98%, 0 52%); }
+[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+2) { --mp: polygon(18% 0, 86% 6%, 100% 30%, 96% 84%, 76% 100%, 12% 96%, 0 60%, 4% 14%); }
+[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+3) { --mp: polygon(22% 2%, 80% 0, 98% 24%, 100% 80%, 70% 98%, 16% 100%, 2% 70%, 0 18%); }
+[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+4) { --mp: polygon(14% 0, 70% 2%, 100% 16%, 97% 72%, 82% 100%, 24% 98%, 0 80%, 3% 20%); }
+[data-shape="mineral"] .row:nth-child(even) .tile:nth-child(5n+5) { --mp: polygon(8% 6%, 58% 0, 92% 8%, 100% 42%, 94% 90%, 44% 100%, 6% 94%, 0 40%); }
+/* il ritaglio taglia anche le ombre: quella a terra la dà la riga (non si applica in Ridotti/Piatti, vedi sotto) */
+[data-shape="mineral"] .row { filter: drop-shadow(0 4px 4px rgb(var(--sh, 0 0 0) / .34)); }
+[data-shape="mineral"] .tile.cursor { animation: zcursor 1.05s ease-in-out infinite; }
+@keyframes zcursor { 0%, 100% { background-color: var(--tile-border); } 50% { background-color: var(--correct); } }
+
+/* ---------- EFFETTI ----------
+   Z = html (gioco) oppure .pv (pagina di confronto). Le regole con !important servono solo dove lo stile base ha
+   specificita' molto alta (ombre dei tasti) o animazioni che accendono aloni. */
+/* Ridotti: niente aloni, lucido, ombre sulle lettere, bordi di luce; restano una sfumatura leggera, il bordino dei tasti e le macchie di fondo attenuate */
+:is(html, .pv)[data-effects="reduced"], :is(html, .pv)[data-effects="reduced"] .tile, :is(html, .pv)[data-effects="reduced"] .key {
+  --gloss: none; --glow: transparent; --rim: none; --rim-a: none;
+  --shade: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(0 0 0 / .05)); --shade-a: none;
+  --kshade: linear-gradient(180deg, rgb(255 255 255 / .06), rgb(0 0 0 / .05)); --ktint: none;
+}
+:is(html, .pv)[data-effects="reduced"] .tile, :is(html, .pv)[data-effects="reduced"] .tile[data-s] { box-shadow: 0 1px 2px rgb(var(--sh, 0 0 0) / .25) !important; text-shadow: none !important; }
+:is(html, .pv)[data-effects="reduced"] .tile:not([data-s]), :is(html, .pv)[data-effects="reduced"] .tile[data-s="filled"] { box-shadow: none !important; }
+:is(html, .pv)[data-effects="reduced"] .key, :is(html, .pv)[data-effects="reduced"] .key.correct, :is(html, .pv)[data-effects="reduced"] .key.present { text-shadow: none !important; }
+:is(html, .pv)[data-effects="reduced"] .key:not(.enter) { box-shadow: 0 1px 0 var(--k-edge-abs, rgb(0 0 0 / .25)) !important; }
+:is(html, .pv)[data-effects="reduced"] .key.enter { box-shadow: none !important; }
+html[data-effects="reduced"] body::before, .pv[data-effects="reduced"]::before { opacity: calc(var(--deco-op, 0) * .45); }
+html[data-effects="reduced"] body, .pv[data-effects="reduced"] {
+  background: radial-gradient(ellipse 50% 50% at 10% 5%, color-mix(in srgb, var(--glow-a, transparent) 40%, transparent), transparent),
+              radial-gradient(ellipse 50% 50% at 95% 95%, color-mix(in srgb, var(--glow-b, transparent) 40%, transparent), transparent), var(--bg); }
+:is(html, .pv)[data-effects="reduced"] .sheet { box-shadow: 0 6px 24px rgba(0, 0, 0, .28); }
+[data-shape="mineral"][data-effects="reduced"] .row { filter: drop-shadow(0 1px 1px rgb(var(--sh, 0 0 0) / .3)); }
+
+/* Piatti: colori pieni, nessuna sfumatura, ombra, alone o lucido. I bordi, i simboli e il contrasto restano quelli scelti. */
+:is(html, .pv)[data-effects="flat"], :is(html, .pv)[data-effects="flat"] .tile, :is(html, .pv)[data-effects="flat"] .key {
+  --gloss: none; --glow: transparent; --rim: none; --rim-a: none; --shade: none; --shade-a: none; --kshade: none; --ktint: none;
+}
+:is(html[data-palette][data-theme], .pv)[data-effects="flat"] {
+  --glow-a: transparent; --glow-b: transparent; --deco-op: 0;
+  --title-bg: linear-gradient(var(--correct), var(--correct));
+  --enter-bg: var(--correct-bg, var(--correct)); --on-primary: var(--on-correct);
+  --bar-bg: var(--correct-bg, var(--correct)); --bar-fg: var(--on-correct); --bar-shadow: none;
+  --sheet-border: 1px solid var(--line);
+}
+:is(html, .pv)[data-effects="flat"] .tile, :is(html, .pv)[data-effects="flat"] .tile[data-s],
+:is(html, .pv)[data-effects="flat"] .key, :is(html, .pv)[data-effects="flat"] .key:not(.enter) { box-shadow: none !important; text-shadow: none !important; }
+:is(html, .pv)[data-effects="flat"] .sheet, :is(html, .pv)[data-effects="flat"] .seg button[aria-pressed="true"], :is(html, .pv)[data-effects="flat"] .tabs button[aria-selected="true"] { box-shadow: none; }
+:is(html, .pv)[data-effects="flat"] .lvl-bar i { background: var(--lc); }
+:is(html, .pv)[data-effects="flat"] .sf-svg, :is(html, .pv)[data-effects="flat"] .heat { filter: none; }
+:is(html, .pv)[data-effects="flat"] :is(#tension, #rim) { display: none; }
+[data-shape="mineral"][data-effects="flat"] .row { filter: none; }
+
+/* ---------- TONI ATTENUATI: stessa luminosita', croma ridotto (il testo sopra i colori resta leggibile) ---------- */
+@supports (color: oklch(from red l c h)) {
+  :is(html[data-palette][data-theme], .pv)[data-muted="1"] {
+    --m-c: oklch(from var(--correct-bg, var(--correct)) l calc(c * .8) h);
+    --m-p: oklch(from var(--present-bg, var(--present)) l calc(c * .8) h);
+    --m-kc: oklch(from var(--k-correct, var(--correct-bg, var(--correct))) l calc(c * .8) h);
+    --m-kp: oklch(from var(--k-present, var(--present-bg, var(--present))) l calc(c * .8) h);
+    --enter-bg: linear-gradient(135deg, var(--m-c), var(--m-p));
+  }
+  :is(html[data-palette][data-theme], .pv)[data-muted="1"][data-effects="flat"] { --enter-bg: var(--m-c); --title-bg: linear-gradient(var(--m-c), var(--m-c)); --bar-bg: var(--m-c); }
+  :is(html, .pv)[data-muted="1"] .tile[data-s="correct"] { --fill: var(--m-c); }
+  :is(html, .pv)[data-muted="1"] .tile[data-s="present"] { --fill: var(--m-p); }
+  :is(html, .pv)[data-muted="1"] .tile[data-s="half"] { --fill: linear-gradient(135deg, var(--m-c) 0 50%, var(--m-p) 50% 100%); }
+  :is(html, .pv)[data-muted="1"] .key.correct { background-color: var(--m-kc); }
+  :is(html, .pv)[data-muted="1"] .key.present { background-color: var(--m-kp); }
+  :is(html, .pv)[data-muted="1"] .key.half { background-image: var(--kshade), linear-gradient(135deg, var(--m-kc) 0 50%, var(--m-kp) 50% 100%); }
+  :is(html, .pv)[data-muted="1"] .dot.correct { background: var(--m-c); }
+  :is(html, .pv)[data-muted="1"] .dot.present { background: var(--m-p); }
+  :is(html, .pv)[data-muted="1"] .drow .bar.hl { background: var(--m-c); }
+}
+
+/* =====================================================================================
+   SCHERMATA «Personalizza l'aspetto» (Impostazioni -> Personalizza l'aspetto)
+   ===================================================================================== */
+.lookrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 2px 0 0; padding: 12px 14px; text-align: left; font: inherit; color: var(--fg);
+  background: color-mix(in srgb, var(--fg) 4%, transparent); border: 2px solid var(--line); border-radius: var(--btn-radius, 14px); cursor: pointer; }
+.lookrow:hover { border-color: var(--fg); }
+.lookrow b { display: block; font-size: 15px; }
+.lookrow small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.lookrow .chev { flex: none; font-size: 26px; line-height: 1; color: var(--muted); }
+.lookrow em { font-style: normal; font-weight: 800; color: var(--fg); }
+
+.sheet.look { padding: 12px 14px 14px; max-height: calc((100dvh - 24px) / var(--s)); }
+.look h2 { margin: 30px 0 8px; padding: 0; font-size: 16px; line-height: 1.15; }
+.look .lback { position: absolute; left: 4px; top: 4px; z-index: 6; display: inline-flex; align-items: center; gap: 2px; background: none; border: 0; padding: 9px 10px; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.look .lback span { font-size: 22px; line-height: .8; }
+.look .close { right: 4px; top: 4px; }
+.zlive { --tile-w: 2.2px; --tile: 29px; --kw: 27px; --key-h: 28px; position: sticky; top: 0; z-index: 5; margin: 0 0 8px; padding: 7px 6px 6px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line); pointer-events: none; }
+.zlive .grid { display: grid; grid-template-rows: none; gap: 4px; justify-content: center; margin: 0; padding: 0; width: auto; height: auto; --tile: 29px; }
+.zlive .row { display: flex; gap: 4px; }
+.zlive .krow { display: flex; justify-content: center; gap: 3px; margin: 6px 0 0; }
+.zlive .key { width: var(--kw); min-width: 0; height: var(--key-h); padding: 0; font-size: 12.5px; }
+.look .seg3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--line); padding: 4px; border-radius: 14px; }
+.look .seg3 button { background: none; border: 0; border-radius: 10px; padding: 8px 2px; font: inherit; font-weight: 800; font-size: 12.5px; color: var(--fg); cursor: pointer; }
+.look .seg3 button[aria-pressed="true"] { background: var(--sheet); box-shadow: 0 1px 5px rgba(0, 0, 0, .22); }
+.look .seg3 button:disabled { opacity: .4; cursor: default; }
+.zgrp { margin-top: 7px; padding: 8px 8px 6px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--fg) 3.5%, transparent); }
+.look h3.zh { display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 0 7px 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--fg); text-align: left; text-indent: 0; }
+.zh i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--correct); color: var(--on-correct); font-size: 11px; font-weight: 900; letter-spacing: 0; }
+.sw5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.swb { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 62px; padding: 5px 1px 4px; font: inherit; border: 2px solid var(--line); border-radius: 14px; background: var(--sheet); color: var(--fg); cursor: pointer; }
+.swb[aria-pressed="true"] { border-color: var(--correct); background: color-mix(in srgb, var(--correct) 12%, var(--sheet)); }
+.swb .lab { font-size: 10.5px; font-weight: 800; line-height: 1.1; text-align: center; letter-spacing: .01em; }
+.swb .aa { font-family: var(--font-display); font-weight: var(--tile-weight); font-size: 26px; line-height: 1.05; }
+.swb .shp { --tile-w: 2px; display: block; background: none; }
+.swb .shp .grid { --tile: 30px; display: block; gap: 0; }
+.swb .shp .row { display: block; gap: 0; }
+.swb .shp .tile { font-size: calc(var(--tile) * var(--tile-fs)); }
+.look .hint { min-height: 2.5em; margin: 5px 2px 0; font-size: 12px; line-height: 1.25; color: var(--muted); }
+.look .zsw { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 8px 2px 0; padding: 8px 0 0; border: 0; border-top: 1px solid var(--line); font-size: 14.5px; font-weight: 700; }
+.look .zsw small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.look .zsw input { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 28px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 22%, transparent); position: relative; cursor: pointer; transition: background .15s; margin: 0; }
+.look .zsw input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
+.look .zsw input:checked { background: var(--correct); }
+.look .zsw input:checked::before { transform: translateX(18px); }
+.look .fine { margin: 8px 2px 0; }
+@media (max-width: 380px) { .swb .lab { font-size: 9.5px; } .swb .aa { font-size: 22px; } .swb .shp .grid { --tile: 26px; } }
+
+.look .hint#look-h-preset { min-height: 2.5em; margin: 6px 2px 0; }
+@media (max-width: 340px) { .look .seg3 button { font-size: 11.5px; letter-spacing: -.01em; } }
