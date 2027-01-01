@@ -84,6 +84,33 @@
     return false;
   }
 
+  /* Un esito storico puo' esistere senza griglia, per esempio nei backup v1.
+     Non si inventano tentativi: la griglia vuota e' conclusa soltanto se esiste il record canonico. */
+  function dailyRecord(k, rows, t, word, valid) {
+    if (!isInt(k, 0, TRIES)) return null;
+    var has = gridOk(rows, word, k) && (!valid || rows.every(valid));
+    var rec = { k: k, r: has ? rows.slice() : null };
+    if (isInt(t, 0, 1439)) rec.t = t;
+    return rec;
+  }
+  function todayRecord(T, valid) {
+    if (!T || (T.status !== 'won' && T.status !== 'lost') || !Array.isArray(T.rows)) return null;
+    var k = T.status === 'won' ? T.rows.length : 0;
+    var r = dailyRecord(k, T.rows, undefined, T.word, valid);
+    return r && r.r ? r : null;
+  }
+  function recoveredRecord(T) {      // marcatore locale ridondante: protegge anche una scrittura interrotta tra stato e storico
+    if (!T || !Array.isArray(T.rows) || T.rows.length || !isInt(T.recoveredK, 0, TRIES) || T.status !== (T.recoveredK ? 'won' : 'lost')) return null;
+    return { k: T.recoveredK, r: null };
+  }
+  function applyDailyResult(T, rec) {
+    var rows = rec.r || [], status = rec.k > 0 ? 'won' : 'lost', recovered = rec.r ? undefined : rec.k;
+    var changed = T.status !== status || T.rows.join(',') !== rows.join(',') || T.recoveredK !== recovered;
+    if (changed) T.rows = rows.slice(); T.status = status; T.counted = true;
+    if (recovered === undefined) delete T.recoveredK; else T.recoveredK = recovered;
+    return changed;
+  }
+
   /* ---------- statistiche giornaliere dallo storico ---------- */
   function dailyStats(daily) {
     var st = { played: 0, wins: 0, streak: 0, max: 0, lastWin: 0, dist: [0, 0, 0, 0, 0, 0] };
@@ -400,21 +427,20 @@
       if (n === T.n) return;                                                  // il giorno in corso lo decide la griglia, sotto
       if (recCmp(F.daily[n], H.daily[n] || null) > 0) { H.daily[n] = cloneRec(F.daily[n]); ch.days++; }
     });
-    // oggi: tra partita locale, griglia di oggi del file e voce di oggi dello storico del file vince il risultato migliore
-    var best = { s: T.status, rows: T.rows }, cands = [];
-    if (F.today && todayOk(F.today, T.word, T.n)) cands.push({ s: F.today.s, rows: F.today.r });
-    var fd = F.daily[T.n];
-    if (fd && fd.r) cands.push({ s: fd.k > 0 ? 'won' : 'lost', rows: fd.r });
-    cands.forEach(function (c) { if (todayCmp(c, best) > 0) best = c; });
-    if (best.s !== T.status || best.rows.join(',') !== T.rows.join(',')) { T.rows = best.rows.slice(); T.status = best.s; ch.today++; }
-    if (T.status !== 'playing') {                                              // griglia e storico di oggi: sempre lo stesso record
-      T.counted = true;
-      var rec = { k: T.status === 'won' ? T.rows.length : 0, r: T.rows.slice() }, cur = H.daily[T.n], gs = rec.r.join(',');
-      var same = function (x) { return x && x.k === rec.k && x.r && x.r.join(',') === gs; };
-      var cands2 = [cur, fd].filter(function (x) { return same(x) && x.t !== undefined; }).map(cloneRec);     // l'ora di fine: dal record migliore, uguale in A<-B e B<-A
-      cands2.sort(function (a, b) { return recCmp(b, a); });
-      if (cands2.length) rec.t = cands2[0].t;
-      if (!cur || !same(cur) || cur.t !== rec.t) { H.daily[T.n] = rec; ch.days++; }
+    // Per oggi vale lo stesso ordine dello storico: risultato, tentativi, griglia, ora.
+    // La griglia (se esiste) deve appartenere ESATTAMENTE al risultato scelto.
+    var cur = H.daily[T.n], fd = F.daily[T.n], best = null, local = todayRecord(T) || recoveredRecord(T);
+    var incoming = F.today && todayOk(F.today, T.word, T.n) ? F.today : null;
+    var fr = incoming && todayRecord({ word: T.word, status: incoming.s, rows: incoming.r }, ctx.valid);
+    var cr = cur && dailyRecord(cur.k, cur.r, cur.t, T.word);
+    [cr, fd, local, fr].forEach(function (rec) { if (rec && recCmp(rec, best) > 0) best = rec; });
+    if (best) {
+      if (applyDailyResult(T, best)) ch.today++;
+      if (!cur || cur.k !== best.k || JSON.stringify(cur.r || null) !== JSON.stringify(best.r) || cur.t !== best.t) {
+        H.daily[T.n] = cloneRec(best); ch.days++;
+      }
+    } else if (incoming && incoming.s === 'playing' && todayCmp({ s: incoming.s, rows: incoming.r }, { s: T.status, rows: T.rows }) > 0) {
+      T.rows = incoming.r.slice(); T.status = 'playing'; T.counted = false; delete T.recoveredK; ch.today++;
     }
     Object.keys(F.inf).forEach(function (id) {
       var g = F.inf[id], cur = H.inf[id] || null;
@@ -433,6 +459,7 @@
 
   root.PARLYTA_PROG = {
     emptyHistory: emptyHistory, gridOk: gridOk, recCmp: recCmp, todayCmp: todayCmp, todayOk: todayOk,
+    dailyRecord: dailyRecord, todayRecord: todayRecord, recoveredRecord: recoveredRecord, applyDailyResult: applyDailyResult,
     dailyStats: dailyStats, infStats: infStats, xpOf: xpOf, levelOf: levelOf, facts: facts, MEDALS: MEDALS, medalStatus: medalStatus,
     GROUPS: GROUPS, COUNTER_KEYS: COUNTER_KEYS, advStats: advStats, avgOver: avgOver, normalizeImport: normalizeImport, mergeInto: mergeInto
   };

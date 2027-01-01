@@ -1,6 +1,19 @@
 /* Parlyta — parola italiana del giorno. Nessun server: tutto gira nel browser. */
-(function () {
+(function boot() {
   'use strict';
+
+  /* Le due parti del salvataggio devono avere la stessa API. Se il browser ha ancora
+     una vecchia pagina in cache, ritenta il caricamento senza toccare i progressi. */
+  if (!window.PARLYTA_PROG || typeof window.PARLYTA_PROG.recoveredRecord !== 'function') {
+    var ps = document.createElement('script');
+    ps.src = 'progress.js?v=20270102-1';
+    function unavailable() {
+      var b = document.getElementById('board');
+      if (b) { b.textContent = 'Aggiornamento non completato. Ricarica la pagina per giocare.'; b.setAttribute('role', 'status'); }
+    }
+    ps.onload = function () { if (window.PARLYTA_PROG && typeof window.PARLYTA_PROG.recoveredRecord === 'function') boot(); else unavailable(); };
+    ps.onerror = unavailable; document.head.appendChild(ps); return;
+  }
 
   var LEN = 5, TRIES = 6;
   var EPOCH = Date.UTC(2027, 0, 1); // giorno n° 1 = 1 gennaio 2027 (lancio)
@@ -246,20 +259,43 @@
     var cur = store(SK + 'state');
     return !(cur && typeof cur.n === 'number' && cur.n > st.n);
   }
-  function restoreFromHist() {           // se lo storico ha gia' il risultato di oggi con griglia valida, la partita di oggi e' quella (mai una partita vuota giocabile)
-    if (!PG || D.state.status !== 'playing') return false;
-    ensureShapes();
-    var n = D.state.n, k = D.stats.hist[n], g = D.stats.g[n];
-    if (k === undefined || !Array.isArray(g) || !PG.gridOk(g, D.state.word, k)) return false;
-    D.state.rows = g.slice(); D.state.status = k > 0 ? 'won' : 'lost'; D.state.counted = true;
-    return true;
+  function historyRecord(n, word) {
+    var g = (D.stats.g || {})[n];
+    return PG.dailyRecord(D.stats.hist[n], g, (D.stats.t || {})[n], word || (Array.isArray(g) ? wordOfDay(+n) : ''));
   }
+  function backupRecovery() {      // conserva lo stato originale se si ripara un disallineamento
+    try {
+      if (localStorage.getItem(SK + 'backup4') !== null) return;
+      var raw = {}; ['state', 'stats'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; });
+      if (Object.keys(raw).length) localStorage.setItem(SK + 'backup4', JSON.stringify({ at: new Date().toISOString(), raw: raw }));
+    } catch (e) { }
+  }
+  function setHistoryRecord(n, rec) {
+    D.stats.hist[n] = rec.k;
+    if (rec.r) D.stats.g[n] = rec.r.slice(); else delete D.stats.g[n];
+    if (rec.t !== undefined) D.stats.t[n] = rec.t; else delete D.stats.t[n];
+  }
+  function restoreFromHist() {
+    if (!PG) return false;
+    ensureShapes();
+    var T = D.state, n = T.n, hist = historyRecord(n, T.word), recovered = PG.recoveredRecord(T), local = PG.todayRecord(T) || recovered;
+    if (!hist && !recovered) { if (T.status !== 'playing') T.counted = false; return false; }
+    var best = local && PG.recCmp(local, hist) > 0 ? local : hist;
+    var same = T.status === (best.k > 0 ? 'won' : 'lost') && T.rows.join(',') === (best.r || []).join(',') && T.recoveredK === (best.r ? undefined : best.k);
+    var repairHist = PG.recCmp(best, hist) !== 0 || (!best.r && D.stats.g[n] !== undefined);
+    if (!same || repairHist) backupRecovery();
+    if (repairHist) setHistoryRecord(n, best);
+    var changed = PG.applyDailyResult(T, best);
+    if (changed || repairHist) recompute(D.stats);
+    return changed;
+  }
+  function recoveredResult(st) { return !!(PG && PG.recoveredRecord(st)); }
+  function attemptsUsed() { return recoveredResult(state) ? (state.recoveredK || TRIES) : state.rows.length; }
   function wordOfDay(n) { var dt = new Date(EPOCH + (n - 1) * 864e5); return solutionFor(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate()).word; }
   function ctxP() { return { epoch: EPOCH, wordOf: wordOfDay, evaluate: evaluate, today: N_TODAY, todayDone: D.state.status !== 'playing', ns: TEST ? 'prova' : 'v2', nowIso: isoToday(), valid: function (w) { return !!VALID[w]; } }; }
   function buildH(deep) {       // storico canonico ricostruito dal salvataggio
-    var H = PG.emptyHistory(), hist = D.stats.hist || {}, gr = D.stats.g || {};
-    var tm = D.stats.t || {};
-    Object.keys(hist).forEach(function (n) { H.daily[n] = { k: hist[n], r: Array.isArray(gr[n]) ? gr[n] : null }; if (typeof tm[n] === 'number') H.daily[n].t = tm[n]; });
+    var H = PG.emptyHistory(), hist = D.stats.hist || {};
+    Object.keys(hist).forEach(function (n) { var rec = historyRecord(n); if (rec) H.daily[n] = rec; });
     H.inf = deep ? copyObj(INF.games) : (INF.games || {});
     H.infLegacy = INF.legacy ? copyObj(INF.legacy) : null;
     H.medals = deep ? copyObj(META.medals) : META.medals;
@@ -338,9 +374,12 @@
      (risultato migliore del giorno, partite infinite per ID, medaglia piu' antica, contatore piu' alto): una scheda rimasta indietro
      non cancella mai i progressi fatti in un'altra. Se cambia la partita che si sta guardando, la scheda si aggiorna. */
   var extDirty = false;
-  function sigVis() { return MODE + '|' + state.word + '|' + state.status + '|' + state.rows.join(','); }
-  function adoptToday(dst, src) { dst.rows = src.rows.slice(); dst.status = src.status; dst.counted = !!src.counted; }
-  function todayBetter(a, b) { return PG.todayCmp({ s: a.status, rows: a.rows }, { s: b.status, rows: b.rows }) > 0; }
+  function sigVis() { return MODE + '|' + state.word + '|' + state.status + '|' + state.rows.join(',') + '|' + state.recoveredK; }
+  function adoptToday(dst, src) { dst.rows = src.rows.slice(); dst.status = src.status; dst.counted = !!src.counted; delete dst.recoveredK; }
+  function todayBetter(a, b) {
+    var ra = PG.recoveredRecord(a), rb = PG.recoveredRecord(b);
+    if (ra || rb) return PG.recCmp(ra || PG.todayRecord(a), rb || PG.todayRecord(b)) > 0;
+    return PG.todayCmp({ s: a.status, rows: a.rows }, { s: b.status, rows: b.rows }) > 0; }
   function goodToday(t) { return !!t && typeof t.word === 'string' && Array.isArray(t.rows) && PG.todayOk({ n: t.n, w: t.word, r: t.rows, s: t.status }, t.word, t.n); }
   function syncStored() {       // vero se la partita visibile e' cambiata
     if (LOCKED || !PG) return false;
@@ -353,9 +392,10 @@
       Object.keys(ss.hist).forEach(function (key) {
         var n = +key, k = ss.hist[key];
         if (!(n >= -100000 && n <= maxN) || n !== Math.floor(n) || typeof k !== 'number' || k < 0 || k > TRIES || k !== Math.floor(k)) return;
-        var rec = { k: k, r: Array.isArray(sg[key]) && PG.gridOk(sg[key], wordOfDay(n), k) ? sg[key].slice() : null }; if (typeof stt[key] === 'number') rec.t = stt[key];
-        var m = D.stats.hist[key] === undefined ? null : { k: D.stats.hist[key], r: Array.isArray(D.stats.g[key]) ? D.stats.g[key] : null }; if (m && typeof D.stats.t[key] === 'number') m.t = D.stats.t[key];
-        if (!m || PG.recCmp(rec, m) > 0) { D.stats.hist[key] = rec.k; if (rec.r) D.stats.g[key] = rec.r; if (rec.t !== undefined) D.stats.t[key] = rec.t; else delete D.stats.t[key]; chD = true; }
+        var rec = PG.dailyRecord(k, sg[key], stt[key], Array.isArray(sg[key]) ? wordOfDay(n) : '');
+        var m = historyRecord(n);
+        if (!m || PG.recCmp(rec, m) > 0) { if (D.stats.g[key] && !rec.r) backupRecovery(); setHistoryRecord(key, rec); chD = true; }
+        else if (!m.r && D.stats.g[key] !== undefined) { backupRecovery(); delete D.stats.g[key]; }
       });
       if (chD) recompute(D.stats);
     }
@@ -363,10 +403,9 @@
     var st = store(SK + 'state');
     if (st && st.n === D.state.n && st.word === D.state.word && Array.isArray(st.rows)) {
       reconcile(st);
-      if (goodToday(st) && todayBetter(st, D.state)) adoptToday(D.state, st);
+      if ((goodToday(st) || PG.recoveredRecord(st)) && todayBetter(st, D.state)) { adoptToday(D.state, st); if (PG.recoveredRecord(st)) D.state.recoveredK = st.recoveredK; }
     }
     restoreFromHist();
-    if (D.state.status !== 'playing') { var hk = D.stats.hist[D.state.n]; D.state.counted = hk !== undefined && (D.state.status === 'won' ? hk === D.state.rows.length : hk === 0); }      // il risultato e' gia' nello storico? altrimenti lo registra finish()
     /* 3. modalita' infinita: partite per ID, contatori vecchi, cursore, partita in corso */
     var si = store(SK + 'inf');
     if (si && typeof si === 'object') {
@@ -408,14 +447,16 @@
     if (state.status === 'playing') { cur = keep.slice(0, LEN); paintRow(state.rows.length, cur); markCursor(); }
     else {
       finish(state.status === 'won', state.rows.length - 1, true);
+      evalMedals();
       if (MODE === 'daily' && !anyOpen()) setTimeout(openStats, 300);
     }
+    if (!$('modal-stats').hidden) { var tab = statTab; openStats(); setTab(tab); }
     save();
     toast('Partita aggiornata in un\u2019altra scheda', 2800);
   }
   function putMeta() { if (!LOCKED && PG && syncStored()) extDirty = true; store(SK + 'meta', META); }
   window.addEventListener('storage', function (e) {
-    if (LOCKED || !PG || (e.key && e.key.indexOf(SK) !== 0) || e.key === SK + 'backup1' || e.key === SK + 'backup2' || e.key === SK + 'backup3') return;
+    if (LOCKED || !PG || (e.key && e.key.indexOf(SK) !== 0) || e.key === SK + 'backup1' || e.key === SK + 'backup2' || e.key === SK + 'backup3' || e.key === SK + 'backup4') return;
     if (syncStored()) extDirty = true;
     flushExt();
   });
@@ -898,7 +939,7 @@
         var kk = won ? state.rows.length : 0;
         if (PG) {       // griglia, risultato e ora di fine dello stesso giorno restano insieme; un risultato migliore gia' registrato non si peggiora
           ensureShapes();
-          var old = stats.hist[state.n] === undefined ? null : { k: stats.hist[state.n], r: Array.isArray(stats.g[state.n]) ? stats.g[state.n] : null };
+          var old = historyRecord(state.n, state.word);
           if (!old || PG.recCmp({ k: kk, r: state.rows.slice() }, old) >= 0) { stats.hist[state.n] = kk; stats.g[state.n] = state.rows.slice(); stats.t[state.n] = nowMinute(); }
         } else stats.hist[state.n] = kk;
         recompute(stats);
@@ -959,6 +1000,7 @@
   function updateOver() {
     var over = state.status !== 'playing';
     $('keyboard').hidden = over; $('over').hidden = !over;
+    if ($('recovered-note')) $('recovered-note').hidden = !recoveredResult(state);
     $('btn-inf-over').innerHTML = INF_SVG + (MODE === 'inf' ? ' Prossima parola' : ' Continua a giocare');
   }
 
@@ -1325,7 +1367,7 @@
     }, force);
   }
   function fillEnd() {
-    var done = state.status !== 'playing', n = state.rows.length;
+    var done = state.status !== 'playing', n = attemptsUsed();
     $('end').hidden = !done;
     if (!done) return;
     var em = $('end-mascot'), eid = state.status === 'won' ? 'victory' : 'defeat';
@@ -1333,6 +1375,7 @@
     $('end-quip').textContent = ql && ql.length ? ql[((((state.n || 0) * 7 + n) % ql.length) + ql.length) % ql.length] : '';
     em.hidden = false; em.setAttribute('data-m', eid); em.src = 'img/' + eid + '.webp'; playMascot(em, eid, false);
     $('end-kicker').textContent = state.status === 'won' ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto';
+    if ($('end-recovered-note')) $('end-recovered-note').hidden = !recoveredResult(state);
     $('end').classList.toggle('won', state.status === 'won');
     var wd = displayWord(), ew = $('end-word'); ew.textContent = ''; ew.setAttribute('role', 'img'); ew.setAttribute('aria-label', wd);
     chars(wd).forEach(function (ch, i, a) {
@@ -1455,7 +1498,7 @@
       var d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b>' + x[0] + '</b><span>' + x[1] + '</span>'; nums.appendChild(d);
     });
     var dist = $('stats-dist'); dist.innerHTML = '';
-    var mx = Math.max.apply(null, stats.dist.concat([1])), hl = state.status === 'won' ? state.rows.length - 1 : -1;
+    var mx = Math.max.apply(null, stats.dist.concat([1])), hl = state.status === 'won' ? attemptsUsed() - 1 : -1;
     stats.dist.forEach(function (v, i) {
       var r = document.createElement('div'); r.className = 'drow';
       r.innerHTML = '<span class="n">' + (i + 1) + '</span><div class="bar' + (i === hl ? ' hl' : '') + '" style="width:' + Math.max(8, Math.round(100 * v / mx) * 0.85) + '%">' + v + '</div>';
@@ -1499,9 +1542,9 @@
     var sq = { c: hc ? '🟧' : '🟩', p: hc ? '🟦' : '🟨', a: dark ? '⬛' : '⬜' }; sq.x = sq.p;   // mezza giusta (accento): nella condivisione e' un giallo
     var BR = 'PARL' + PEPPER + 'TA';
     var name = TEST ? BR + ' prova' : BR + ' nº ' + state.n;   // la modalità infinita non si condivide
-    var head = name + ' • ' + (state.status === 'won' ? state.rows.length : 'X') + '/' + TRIES;
+    var head = name + ' • ' + (state.status === 'won' ? attemptsUsed() : 'X') + '/' + TRIES;
     var grid = state.rows.map(function (g) { return accentView(evaluate(g, SOL.word), g).map(function (e) { return sq[e]; }).join(''); }).join('\n');
-    return head + '\n\n' + grid;
+    return head + '\n\n' + (recoveredResult(state) ? 'Griglia originale non disponibile.' : grid);
   }
   function copy(text) {
     function fallback() {
@@ -1538,7 +1581,8 @@
   }
   function cardBlob(cb) {
     var W = 1080, H = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    var c = cv.getContext('2d'), won = state.status === 'won', n = state.rows.length;
+    var c = cv.getContext('2d'), won = state.status === 'won', n = attemptsUsed();
+    var cardRows = state.rows.slice(), cardWord = SOL.word, cardN = state.n, cardRecovered = recoveredResult(state), cardMode = MODE, cardStreak = D.stats.streak || 0;
     var bg = cssVar('--bg', '#fff'), fg = cssVar('--fg', '#222'), muted = cssVar('--muted', '#888'), line = cssVar('--line', '#ddd');
     var cols = { c: tileFill('correct'), p: tileFill('present'), a: tileFill('absent') };
     var disp = cssVar('--font-display', 'serif'), body = getComputedStyle(document.body).fontFamily || 'sans-serif';
@@ -1563,13 +1607,13 @@
         c.drawImage(li, (W - lw) / 2, 74, lw, lh); c.restore();
       }
       if (mimg) c.drawImage(mimg, (W - 330) / 2, 200, 330, 330);
-      var nm = TEST ? 'Parlyta prova' : 'Parlyta nº ' + state.n;
+      var nm = TEST ? 'Parlyta prova' : 'Parlyta nº ' + cardN;
       c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = fg; c.font = '900 76px ' + disp; c.fillText(nm, W / 2, 620);
       c.fillStyle = won ? cols.c : muted; c.font = '700 44px ' + body;
       c.fillText(won ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto', W / 2, 678);
       var D2 = 78, G = 16, bh = n * D2 + (n - 1) * G, y0 = 720 + (470 - bh) / 2, x0 = (W - (5 * D2 + 4 * G)) / 2;
-      state.rows.forEach(function (g, r) {
-        accentView(evaluate(g, SOL.word), g).forEach(function (e, q) {
+      cardRows.forEach(function (g, r) {
+        accentView(evaluate(g, cardWord), g, cardWord).forEach(function (e, q) {
           var cx = x0 + q * (D2 + G) + D2 / 2, cy = y0 + r * (D2 + G) + D2 / 2, R = D2 / 2;
           if (e === 'x') {      // mezza giusta: meta' colore "giusta", meta' "presente" (diagonale come sulla tessera)
             c.fillStyle = cols.c; c.beginPath(); c.arc(cx, cy, R, Math.PI * .75, Math.PI * 1.75, false); c.closePath(); c.fill();
@@ -1579,8 +1623,9 @@
           c.fillStyle = cols[e]; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.fill();
         });
       });
-      var st = D.stats.streak || 0;
-      if (MODE === 'daily' && st > 0) {
+      if (cardRecovered) { c.fillStyle = muted; c.font = '32px ' + body; c.fillText('Griglia originale non disponibile.', W / 2, 925); }
+      var st = cardStreak;
+      if (cardMode === 'daily' && st > 0) {
         c.font = '800 40px ' + body; var tx = 'Serie ' + st, tw = c.measureText(tx).width, fx = (W - (tw + 62)) / 2;
         if (window.Path2D) { c.save(); c.translate(fx, 1196); c.scale(.56, .56); c.fillStyle = '#ff7a14'; c.fill(new Path2D('M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z')); c.restore(); }
         c.fillStyle = fg; c.textAlign = 'left'; c.fillText(tx, fx + 62, 1238);
@@ -1600,9 +1645,10 @@
   }
   function doCard() {
     if (MODE === 'inf') return;
+    var name = 'parlyta-' + (TEST ? 'prova-' : '') + state.n + '.png';
     cardBlob(function (blob) {
       if (!blob) return toast('Immagine non riuscita', 2000);
-      var name = 'parlyta-' + (MODE === 'inf' ? 'inf-' : '') + (TEST ? 'prova-' : '') + state.n + '.png', file = null;
+      var file = null;
       try { file = new File([blob], name, { type: 'image/png' }); } catch (e) { }
       if (file && isMobile() && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({ files: [file] }).catch(function (err) { if (!err || err.name !== 'AbortError') saveBlob(blob, name); });
@@ -1616,7 +1662,7 @@
   function packProgress() {
     var H = buildH(), st = D.state, daily = {};
     Object.keys(H.daily).forEach(function (n) { daily[n] = { k: H.daily[n].k, r: H.daily[n].r }; if (H.daily[n].t !== undefined) daily[n].t = H.daily[n].t; });
-    return { app: 'parlyta', v: 2, ns: NS, saved: isoToday(), daily: daily, today: { n: st.n, w: st.word, r: st.rows, s: st.status },
+    return { app: 'parlyta', v: 2, ns: NS, saved: isoToday(), daily: daily, today: recoveredResult(st) ? null : { n: st.n, w: st.word, r: st.rows, s: st.status },
       inf: { games: Object.keys(H.inf).map(function (id) { return H.inf[id]; }), legacy: H.infLegacy }, medals: H.medals, counters: H.counters };
   }
   function doExport() {
@@ -1630,10 +1676,11 @@
      Il file viene convalidato per intero PRIMA di toccare il salvataggio: se non va bene, non cambia niente. */
   function mergeProgress(d) {
     ensureShapes();
-    var T = D.state, H = buildH(true), L = { H: H, today: { n: T.n, word: T.word, rows: T.rows.slice(), status: T.status, counted: T.counted } };
+    var T = D.state, H = buildH(true), L = { H: H, today: { n: T.n, word: T.word, rows: T.rows.slice(), status: T.status, counted: T.counted, recoveredK: T.recoveredK } };
     var ch = PG.mergeInto(L, d, ctxP());
     T.rows = L.today.rows; T.status = L.today.status; T.counted = L.today.counted;
-    Object.keys(H.daily).forEach(function (n) { D.stats.hist[n] = H.daily[n].k; if (H.daily[n].r) D.stats.g[n] = H.daily[n].r.slice(); if (H.daily[n].t !== undefined) D.stats.t[n] = H.daily[n].t; else delete D.stats.t[n]; });
+    if (L.today.recoveredK === undefined) delete T.recoveredK; else T.recoveredK = L.today.recoveredK;
+    Object.keys(H.daily).forEach(function (n) { setHistoryRecord(n, H.daily[n]); });
     INF.games = H.inf; INF.legacy = H.infLegacy; META.medals = H.medals; META.counters = H.counters;
     recompute(D.stats); refreshInf(); evalMedals();
     return ch;

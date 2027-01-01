@@ -280,6 +280,7 @@ html[data-anim="off"] *, html[data-anim="off"] *::before, html[data-anim="off"] 
 
 #over { flex: none; padding: 10px 14px 18px; display: flex; justify-content: center; }
 #over[hidden] { display: none; }
+#recovered-note { flex-basis: 100%; margin: 0; text-align: center; font-size: 13px; color: var(--fg); }
 
 /* prima del lancio */
 #soon { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 22px 60px; gap: 6px; }
