@@ -123,7 +123,7 @@ check('Raffica reale di handler click: cinque lettere senza timer e senza perdit
     writes.length=0;tap(k);assert.equal(q.getCur(),'caffè'.slice(0,i+1));assert.equal(contents(0),q.getCur());
     assert(writes.every(([node])=>node===rows[0][i]),'Non riscrivere altre tessere');
   }
-  assert.equal(timers.length,start,'Digitazione sincrona: non attende timer');
+  assert.equal(timers.length-start,5,'Timer del backup differito: nessun timer eseguito per accettare i tasti');
   assert.equal(selected().length,0); assert(btn('Invio').classes.has('ready'));
   tap('z'); assert.equal(contents(0),'caffè');
 });
