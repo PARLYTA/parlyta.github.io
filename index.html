@@ -26,7 +26,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="img/neutral.webp">
 <script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20270102-4">
+<link rel="stylesheet" href="style.css?v=20270102-5">
 <link rel="stylesheet" href="zen.css">
 </head>
 <body>
@@ -206,7 +206,7 @@
       <button id="btn-import" class="ghost" type="button">Importa progressi</button>
     </div>
     <input type="file" id="file-import" accept=".json,application/json" hidden>
-    <p class="fine">Per portare progressi, livello e medaglie su un altro dispositivo o browser: esporta qui, importa là. Parola del giorno: per ogni giorno vince il risultato migliore (vittoria, poi meno tentativi), senza cancellare niente. Infinita: le partite si uniscono una per una, senza doppioni; i vecchi contatori (senza storico) non danno punti né medaglie e si tiene quello più alto. Medaglie: si tiene la data più vecchia. La partita infinita in corso non viene salvata.</p>
+    <p class="fine">Scarica un backup JSON e conservalo dove vuoi. Su un altro dispositivo seleziona Importa progressi: prima vedrai un riepilogo, poi potrai confermare l’unione. Non serve un account. Parola del giorno: per ogni giorno vince il risultato migliore (vittoria, poi meno tentativi), senza cancellare niente. Infinita: le partite si uniscono una per una, senza doppioni; i vecchi contatori (senza storico) non danno punti né medaglie e si tiene quello più alto. Medaglie: si tiene la data più vecchia. Il backup non include l’infinita in corso né le lettere non ancora inviate: queste ultime vengono conservate sul dispositivo, nella partita corrispondente.</p>
     <div id="test-box" hidden>
       <h3>Anteprima</h3>
       <button class="ghost js-newtest" type="button">↻ Nuova partita di prova</button>
@@ -247,10 +247,10 @@
 <script src="data/answers.js"></script>
 <script src="data/valid.js"></script>
 <script src="data/themes.js"></script>
-<script src="data/battute.js"></script>
+<script src="data/battute.js?v=20270102-5"></script>
 <script src="data/config.js"></script>
 <script src="sound.js"></script>
 <script src="progress.js?v=20270102-1"></script>
-<script src="game.js?v=20270102-4"></script>
+<script src="game.js?v=20270102-5"></script>
 </body>
 </html>
