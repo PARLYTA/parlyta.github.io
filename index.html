@@ -26,7 +26,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="img/neutral.webp">
 <script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20270102-3">
+<link rel="stylesheet" href="style.css?v=20270102-4">
 <link rel="stylesheet" href="zen.css">
 </head>
 <body>
@@ -91,7 +91,7 @@
       <li><span class="dot absent"></span> lettera assente</li>
     </ul>
     <h3>Accenti</h3>
-    <p>Le lettere accentate <b>à è ì ò ù</b> sono lettere a sé: <i>città</i> non è <i>citta</i>. Se provi una vocale senza accento dove la parola ce l'ha, la tessera diventa <b>metà e metà</b>: quella vocale c'è nella parola, ma con l'accento, e non per forza in quel posto. Se usi la tastiera del computer, anche é í á ó ú valgono come è ì à ò ù. A fine partita la parola compare con l'accento giusto.</p>
+    <p>Le lettere accentate <b>à è ì ò ù</b> sono lettere a sé: <i>città</i> non è <i>citta</i>. Se provi una vocale senza accento dove la parola ce l'ha, la tessera diventa <b>metà e metà</b>: quella vocale c'è nella parola, ma con l'accento, e non per forza in quel posto. Nella posizione esatta dell’accento la mezza tessera ha precedenza su una vocale senza accento presente altrove; le lettere giuste e le vocali accentate già trovate non vengono ricontate. Se usi la tastiera del computer, anche é í á ó ú valgono come è ì à ò ù. A fine partita la parola compare con l'accento giusto.</p>
     <p class="fine copy">© 2027 PARLYTA — nome PARLYTA, logo, illustrazioni, mascotte, colori, animazioni e tutta l'esperienza visiva e multimediale. Ideato e progettato da Alessio Militello. Tutti i diritti riservati.</p>
   </div>
 </div>
@@ -251,6 +251,6 @@
 <script src="data/config.js"></script>
 <script src="sound.js"></script>
 <script src="progress.js?v=20270102-1"></script>
-<script src="game.js?v=20270102-3"></script>
+<script src="game.js?v=20270102-4"></script>
 </body>
 </html>

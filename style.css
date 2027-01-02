@@ -96,7 +96,7 @@ header .side.right { justify-content: flex-end; }
 .tile::after { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--gloss, none); opacity: 0; transition: opacity .35s .2s; pointer-events: none; }
 .tile[data-s="correct"]::after, .tile[data-s="present"]::after { opacity: 1; }
 .tile[data-s="absent"]::after { opacity: .35; }
-.tile[data-s="filled"] { border-color: var(--tile-border-filled); animation: pop .2s cubic-bezier(.2, .9, .3, 1.3); }
+.tile[data-s="filled"] { border-color: var(--tile-border-filled); animation: pop .11s ease-out; }
 .tile[data-s="correct"] { --fill: var(--correct-bg, var(--correct)); --glow: var(--correct); border-color: var(--correct); color: var(--on-correct); box-shadow: 0 5px 12px -6px var(--glow); }
 .tile[data-s="present"] { --fill: var(--present-bg, var(--present)); --glow: var(--present); border-color: var(--present); color: var(--on-present); box-shadow: 0 5px 12px -6px var(--glow); }
 .tile[data-s="absent"] { --fill: var(--absent); --glow: var(--absent); border-color: var(--absent); color: var(--on-absent); box-shadow: none; }
@@ -106,7 +106,7 @@ header .side.right { justify-content: flex-end; }
 .tile.reveal.r-absent { animation: flipa .72s cubic-bezier(.4, .1, .3, 1) both; }
 .tile.reveal.r-correct::after { background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, .45) 50%, transparent 64%); background-size: 260% 100%; opacity: 1; animation: glint .75s .5s ease-out both; }
 .tile.wave { animation: wave .95s cubic-bezier(.3, .7, .4, 1) both; }
-@keyframes pop { 0% { transform: scale(.78); opacity: .55; } 60% { transform: scale(1.13); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes pop { 0% { transform: scale(.96); } 55% { transform: scale(1.035); } 100% { transform: scale(1); } }
 @keyframes flipc {
   0% { transform: perspective(600px) rotateX(0) scale(1); }
   42% { transform: perspective(600px) rotateX(-90deg) scale(.96); }
@@ -1565,4 +1565,11 @@ html[data-marks="1"] .key.half::after { content: ""; position: absolute; pointer
 }
 @media (min-width: 560px) and (max-width: 1000px) and (max-height: 599px) and (orientation: landscape) and (pointer: coarse) {
   header, header.has-streak { --mascot: 44px; }
+}
+
+/* Digitazione rapida: sul touch il bersaglio resta fermo anche durante il feedback.
+   Un tap sul bordo non deve andare perso perche' il tasto si restringe o pulsa. */
+@media (pointer: coarse) {
+  #keyboard .key { touch-action: manipulation; transform: none !important; }
+  #keyboard .key:active { filter: brightness(1.12); }
 }
