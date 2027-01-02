@@ -8,16 +8,16 @@ const src=read('game.js').replace(/  init\(\);\s*\}\)\(\);\s*$/, `window.__QA={
   getCur:()=>cur.join(''), getState:()=>state, setText:t=>{cur=chars(t);queueDraft();}, getChanged:()=>dateChanged, stub:()=>{toast=function(){};},
 }; })();`);
 assert(src.includes('window.__QA='));
-function setup(seed={},time='2027-01-03T22:59:58Z'){
+function setup(seed={},time='2027-01-03T22:59:58Z',session={}){
  let now=Date.parse(time),reloads=0,confirm=true;const elems=new Map(),timers=new Map(),scripts=[];let next=0;
  class Clock extends Date{constructor(...a){super(...(a.length?a:[now]));}static now(){return now;}}
  function el(){const attrs={},classes=new Set(),children=[]; return {textContent:'',className:'',innerHTML:'',hidden:true,children,style:{},classList:{add(...ks){ks.forEach(k=>classes.add(k));},remove(...ks){ks.forEach(k=>classes.delete(k));},toggle(k,on){if(on)classes.add(k);else classes.delete(k);}},setAttribute(k,v){attrs[k]=v},getAttribute:k=>attrs[k]??null,removeAttribute(k){delete attrs[k]},appendChild(n){children.push(n)},querySelectorAll:s=>children.filter(n=>n.className===s.slice(1)),addEventListener(){},remove(){},blur(){}};}
  const get=id=>{if(!elems.has(id))elems.set(id,el());return elems.get(id);}, body=el();body.appendChild=n=>scripts.push(n);
- const ctx={console,TextDecoder,Uint8Array,atob,Intl,Date:Clock,Math:Object.create(Math),location:{search:'',reload(){reloads++}},document:{documentElement:el(),body,createElement:el,createTextNode:t=>({textContent:t}),getElementById:get},localStorage:{getItem:k=>seed[k]??null,setItem:(k,v)=>seed[k]=String(v),removeItem:k=>delete seed[k]},addEventListener(){},setTimeout(f,m){timers.set(++next,{f,m});return next;},clearTimeout(i){timers.delete(i)},confirm(){return confirm;},FileReader:class{readAsText(f){this.result=JSON.stringify(f.payload);this.onload();}}};
+ const ctx={console,TextDecoder,Uint8Array,atob,Intl,Date:Clock,Math:Object.create(Math),location:{search:'',reload(){reloads++}},document:{documentElement:el(),body,createElement:el,createTextNode:t=>({textContent:t}),getElementById:get},localStorage:{getItem:k=>seed[k]??null,setItem:(k,v)=>seed[k]=String(v),removeItem:k=>delete seed[k]},sessionStorage:{getItem:k=>session[k]??null,setItem:(k,v)=>session[k]=String(v),removeItem:k=>delete session[k]},addEventListener(){},setTimeout(f,m){timers.set(++next,{f,m});return next;},clearTimeout(i){timers.delete(i)},confirm(){return confirm;},FileReader:class{readAsText(f){this.result=JSON.stringify(f.payload);this.onload();}}};
  ctx.window=ctx;vm.createContext(ctx);
  for(const f of ['data/config.js','data/answers.js','data/valid.js','data/themes.js','data/battute.js','progress.js']) vm.runInContext(read(f),ctx,{filename:f});
  vm.runInContext(src,ctx,{filename:'game.js'});
- let q=ctx.__QA;q.ensureShapes();q.buildBoard();q.buildKeyboard();q.stub();return {q,ctx,get,scripts,seed,setTime:x=>now=Date.parse(x),reloads:()=>reloads,confirm:v=>confirm=v,timers};
+ let q=ctx.__QA;q.ensureShapes();q.buildBoard();q.buildKeyboard();q.stub();return {q,ctx,get,scripts,seed,session,setTime:x=>now=Date.parse(x),reloads:()=>reloads,confirm:v=>confirm=v,timers};
 }
 let n=0;
 function test(name,fn){try{fn();n++;}catch(e){console.error('FAIL',name,e);process.exitCode=1;}}
@@ -25,6 +25,22 @@ test('bozza sopravvive a chiusura/ricarica e non altera statistiche',()=>{
  let a=setup(),q=a.q; q.save();const stats=a.seed[q.SK+'stats'];for(const k of 'caffè')q.press(k);assert.equal(q.getCur(),'caffè');q.flushDraft();
  let b=setup(a.seed);b.q.restoreDraft();assert.equal(b.q.getCur(),'caffè');assert.equal(a.seed[q.SK+'stats'],stats);assert.equal(b.q.D.state.rows.length,0);
  b.q.press('Canc');b.q.flushDraft();let c=setup(a.seed);c.q.restoreDraft();assert.equal(c.q.getCur(),'caff');
+});
+test('refresh senza timer e senza eventi di uscita: diario immediato',()=>{
+ let a=setup(),q=a.q;q.save();for(const k of 'caffè')q.press(k);
+ assert.equal(a.seed[q.SK+'draft:daily'],undefined);
+ let b=setup(a.seed,'2027-01-03T22:59:58Z',a.session);b.q.restoreDraft();assert.equal(b.q.getCur(),'caffè');
+ b.q.press('Canc');let c=setup(a.seed,'2027-01-03T22:59:58Z',a.session);c.q.restoreDraft();assert.equal(c.q.getCur(),'caff');
+ for(let i=0;i<4;i++)c.q.press('Canc');let d=setup(a.seed,'2027-01-03T22:59:58Z',a.session);d.q.restoreDraft();assert.equal(d.q.getCur(),'');
+});
+test('bozza locale più recente ha precedenza su una sessione vecchia',()=>{
+ let a=setup();a.q.save();a.q.setText('caffè');a.q.flushDraft();
+ let b=setup(a.seed,'2027-01-03T22:59:59Z');b.q.setText('pizza');b.q.flushDraft();
+ let c=setup(a.seed,'2027-01-03T22:59:59Z',a.session);c.q.restoreDraft();assert.equal(c.q.getCur(),'pizza');
+});
+test('sessionStorage non disponibile: fallback immediato',()=>{
+ let a=setup();a.q.save();a.ctx.sessionStorage.setItem=()=>{throw Error('bloccato');};a.q.setText('caffè');
+ let b=setup(a.seed);b.q.restoreDraft();assert.equal(b.q.getCur(),'caffè');
 });
 test('bozza stale (nuova riga) non si ripristina',()=>{
  let a=setup();a.q.save();a.q.setText('caffè');a.q.flushDraft();let st=JSON.parse(a.seed[a.q.SK+'state']);st.rows.push('treno');a.seed[a.q.SK+'state']=JSON.stringify(st);
