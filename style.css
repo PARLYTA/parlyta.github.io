@@ -1505,3 +1505,64 @@ html[data-marks="1"] .key.half::after { content: ""; position: absolute; pointer
     .grid { --tile: clamp(24px, min(15vw, calc((100cqh - 30px) / 6)), 72px); }
   }
 }
+
+
+/* ---- Testata mobile: asse del logo fisso, due colonne laterali identiche.
+   Il logo conserva la misura originale finche' ci sta, anche senza serie.
+   Nessuna modifica alle misure del desktop/tablet, alla griglia o alla tastiera.
+   In orizzontale si applica ai telefoni (puntatore touch, layout mobile gia' esistente). ---- */
+@media (max-width: 600px) and (orientation: portrait),
+       (min-width: 560px) and (max-width: 1000px) and (max-height: 599px) and (orientation: landscape) and (pointer: coarse) {
+  header, header.has-streak {
+    --header-icon: 38px;
+    --header-flame-slot: clamp(25px, 8vw, 32px);
+    --header-side: calc(2 * var(--header-icon) + var(--header-flame-slot));
+    --header-gap: 2px;
+    --mascot: clamp(47px, 15vw, 58px);
+    grid-template-columns: var(--header-side) minmax(0, 1fr) var(--header-side);
+    column-gap: var(--header-gap);
+  }
+  header .side { min-width: 0; justify-content: flex-start; }
+  header .side.right { justify-content: flex-end; }
+  header .side .icon { width: var(--header-icon); flex: 0 0 auto; padding: 0; }
+  header .mascot { flex: 0 0 auto; }
+  header h1.logo, header.has-streak h1.logo { min-width: 0; }
+  header h1.logo img, header.has-streak h1.logo img {
+    width: min(100%, clamp(104px, 36vw, 156px));
+    max-width: 100%;
+  }
+  header.has-streak #btn-stats {
+    width: calc(var(--header-icon) + var(--header-flame-slot));
+    min-width: 0; gap: 0; padding: 0;
+  }
+  header.has-streak #btn-stats > svg {
+    width: 24px; height: 24px;
+    margin-inline: calc((var(--header-icon) - 24px) / 2);
+    flex: none;
+  }
+  /* La fiamma cresce e cambia colore come prima, ma occupa uno slot fisso.
+     Il numero e' dentro la silhouette; il testo esterno e' solo per desktop compatto. */
+  .sflame { width: var(--header-flame-slot); margin: 0; gap: 0; justify-content: center; }
+  .sflame b { display: none; }
+  .sflame .sf-svg {
+    width: calc(var(--header-flame-slot) * .81 * var(--sc));
+    height: calc(var(--header-flame-slot) * 1.0125 * var(--sc));
+  }
+  #sflame-inner-n {
+    display: block; font-family: system-ui, sans-serif; font-weight: 900;
+    font-variant-numeric: tabular-nums; font-size: 40px; stroke-width: 3.4px;
+  }
+  .sflame[data-d="2"] #sflame-inner-n { font-size: 28px; }
+  .sflame[data-d="3"] #sflame-inner-n { font-size: 20px; stroke-width: 2.8px; }
+  .sflame[data-d="4"] #sflame-inner-n { font-size: 15px; stroke-width: 2.5px; }
+  .sflame[data-d="5"] #sflame-inner-n { font-size: 12px; stroke-width: 2px; }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  header, header.has-streak { --header-icon: 34px; }
+}
+@media (max-width: 300px) and (orientation: portrait) {
+  header, header.has-streak { --header-flame-slot: 24px; --header-gap: 1px; }
+}
+@media (min-width: 560px) and (max-width: 1000px) and (max-height: 599px) and (orientation: landscape) and (pointer: coarse) {
+  header, header.has-streak { --mascot: 44px; }
+}
