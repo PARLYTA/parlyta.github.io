@@ -1,0 +1,105 @@
+<!doctype html><html lang="it" data-mode="proibita"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PARLYTA · Modalità Proibita</title>
+<meta name="description" content="Parlyta: sei tentativi, una parola, un po’ di peperoncino.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PARLYTA">
+<meta property="og:title" content="PARLYTA">
+<meta property="og:description" content="Sei tentativi, una parola, un po’ di peperoncino.">
+<meta property="og:url" content="https://parlyta.github.io/">
+<meta property="og:locale" content="it_IT">
+<meta property="og:image" content="https://parlyta.github.io/img/anteprima.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PARLYTA: il logo, il peperoncino e una riga di tessere colorate">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fffcfa">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" as="image" href="img/neutral.webp">
+<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');H.setAttribute('data-anim',S.anim||'on');H.setAttribute('data-halo',S.halo||'auto');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=20270102-6">
+<link rel="stylesheet" href="zen.css">
+<link rel="stylesheet" href="modes.css"></head>
+<body>
+<main id="app">
+<header>
+  <div class="side">
+    <button class="icon" id="btn-help" type="button" aria-label="Regole della Proibita">?</button>
+    <button type="button" class="mascot" id="mascot" aria-label="Peperoncino: battuta"><img class="mimg" id="mascot-img" data-m="neutral" src="img/neutral.webp" alt="" width="256" height="256" draggable="false"></button>
+  </div>
+  <h1 class="logo"><img src="img/logo.webp" alt="PARLYTA" width="1400" height="299" draggable="false"></h1>
+  <div class="side right">
+    <button id="mode-records" class="icon" type="button" aria-label="Statistiche Proibita"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C20.08 12.63 22 10.55 22 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2z"/></svg></button>
+    <a class="icon" id="mode-back" href="./" aria-label="Torna alla parola del giorno"><svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+  </div>
+</header>
+<div id="proof"><strong id="mode-name">Modalità Proibita</strong><span id="mode-meter">0/6 · 0/4</span></div>
+<div id="board" aria-label="Griglia di gioco"></div>
+<div id="mode-feedback" role="status" aria-live="polite"></div>
+<div id="keyboard" aria-label="Tastiera"></div>
+<div id="mode-end" hidden><button id="mode-result-open" class="primary" type="button">Vedi il risultato</button><button id="mode-next" class="ghost" type="button">Nuova parola</button><a class="ghost mode-day-link" href="./">Parola del giorno</a></div>
+</main>
+<div id="mode-picker" class="modal" role="dialog" aria-modal="true" aria-labelledby="mode-title" hidden>
+  <div class="sheet look">
+    <div class="lhead"><h2 id="mode-title">Modalità Proibita</h2><button type="button" class="close" id="mode-close" aria-label="Chiudi">✕</button></div>
+    <div class="lbody">
+      <section class="mode-intro">
+        <img src="img/grimace.webp" width="88" height="88" alt="" draggable="false">
+        <h3>Allontanati dalla soluzione.</h3>
+        <p>La parola segreta è proibita. Indovinarla significa perdere.</p>
+        <div class="mode-example" aria-label="Esempio: quattro lettere corrette e una differente.">
+          <div class="row"><div class="tile" data-s="correct">P</div><div class="tile" data-s="correct">A</div><div class="tile" data-s="correct">R</div><div class="tile" data-s="correct">T</div><div class="tile" data-s="absent">E</div></div>
+          <div class="row"><div class="tile" data-s="correct">P</div><div class="tile" data-s="correct">A</div><div class="tile" data-s="correct">R</div><div class="tile" data-s="correct">T</div><div class="tile" data-s="absent">O</div></div>
+        </div>
+      </section>
+      <ol class="mode-rules">
+        <li><b>Sei parole diverse.</b> Devono esistere nel dizionario.</li>
+        <li><b>Conserva le lettere.</b> Quelle al posto giusto devono restare lì; quelle presenti vanno riutilizzate, anche se doppie.</li>
+        <li><b>Non indovinare!</b> La soluzione ti fa perdere subito. Vinci dopo 6 tentativi con 4 lettere esatte.</li>
+      </ol>
+      <p class="fine">La tessera bicolore è solo un aiuto sull'accento: non è un obbligo. Puoi provare una posizione già gialla.</p>
+      <section class="lookrow mode-unlock" aria-label="Sblocco della modalità">
+        <div class="mode-unlock-head"><strong id="mode-lock-title">Sblocco permanente</strong><b id="mode-lock-count">0/30</b></div>
+        <progress id="mode-lock-meter" max="30" value="0" aria-label="Vittorie necessarie per sbloccare Proibita"></progress>
+        <p id="mode-lock-detail" class="fine">Vinci la parola del giorno. I recuperi vinti valgono; un giorno non recuperato toglie un progresso.</p>
+        <p class="fine" id="mode-lock-expiry">Hai 24 ore dalla mezzanotte che chiude il giorno saltato.</p>
+      </section>
+      <p id="mode-preview" class="mode-preview fine" hidden>Anteprima di collaudo: non usa e non modifica i progressi ufficiali.</p>
+      <button id="mode-start" class="primary" type="button" disabled>Bloccata</button>
+      <a class="ghost mode-day-link" href="./">Torna alla parola del giorno</a>
+    </div>
+  </div>
+</div>
+<div id="mode-stats" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mode-stats-title">
+  <div class="sheet look"><div class="lhead"><h2 id="mode-stats-title">Proibita · statistiche</h2><button type="button" class="close" id="mode-stats-close" aria-label="Chiudi">✕</button></div>
+    <div class="lbody">
+      <div id="mode-record-list"></div>
+      <h3>XP della modalità</h3><div class="mode-stat-xp"><b id="mode-xp">0 / 16 XP</b><progress id="mode-xp-meter" max="16" value="0" aria-label="XP Proibita oggi"></progress><p class="fine">8 XP per vittoria, massimo 16 al giorno. Nella beta il conteggio è separato dagli XP ufficiali.</p></div>
+      <button id="mode-export" class="ghost" type="button">Esporta backup Proibita</button>
+      <button id="mode-import" class="ghost" type="button">Importa backup Proibita</button>
+      <input id="mode-file" type="file" accept=".json,application/json" hidden>
+      <p id="mode-import-status" role="status" class="fine"></p>
+    </div>
+  </div>
+</div>
+<div id="mode-result-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mode-outcome">
+  <div class="sheet look"><div class="lhead"><h2 id="mode-outcome">Risultato</h2><button class="close" id="mode-result-close" type="button" aria-label="Chiudi">✕</button></div>
+    <div class="lbody mode-result-body">
+      <img class="end-mascot" id="mode-end-mascot" alt="" width="96" height="96" src="img/neutral.webp">
+      <p class="quip" id="mode-final-quip"></p>
+      <div class="mode-answer-label">La parola proibita era</div>
+      <div id="end-word"></div>
+      <div id="mode-def" class="mode-definition" aria-live="polite"></div>
+      <div id="mode-earned" class="mode-earned"></div>
+      <button id="mode-result-next" class="primary" type="button">Nuova parola</button><a class="ghost mode-day-link" href="./">Torna alla parola del giorno</a>
+    </div>
+  </div>
+</div>
+<script src="data/config.js"></script><script src="data/answers.js"></script><script src="data/valid.js"></script><script src="data/themes.js"></script><script src="data/battute.js?v=20270102-6"></script><script src="sound.js"></script><script src="modes-core.js"></script><script src="modes-ui.js"></script></body></html>
