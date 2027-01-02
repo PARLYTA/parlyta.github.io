@@ -52,7 +52,7 @@ function setup(seed = {}, iso = '2027-01-10T10:00:00Z', search = '') {
     Image: class { set src(s) { if (this.onload) this.onload(); } },
     FileReader: class { readAsText(f) { this.result = JSON.stringify(f.payload); this.onload(); } }
   };
-  context.window = context; vm.createContext(context);
+  context.confirm = () => true; context.window = context; vm.createContext(context);
   for (const f of files) vm.runInContext(read(f), context, { filename: f });
   vm.runInContext(code, context, { filename: 'game.js' });
   const q = context.__QA, p = context.PARLYTA_PROG;
@@ -206,7 +206,7 @@ test('recupero in anteprima pre-lancio senza contaminare il gioco ufficiale', ()
 test('coppia di script cache incompatibile: prima si carica la nuova logica, niente scritture', () => {
   let requested, writes=0, message;
   const c={PARLYTA_PROG:{},localStorage:{setItem(){writes++;}},document:{createElement:()=>({}),head:{appendChild(s){requested=s;}},getElementById:()=>({set textContent(v){message=v;},setAttribute(){}})}};
-  c.window=c; vm.createContext(c); vm.runInContext(read('game.js'),c);
+  c.confirm=()=>true;c.window=c; vm.createContext(c); vm.runInContext(read('game.js'),c);
   assert.equal(writes,0); assert.match(requested.src,/progress\.js\?v=/);
   requested.onerror(); assert.match(message,/Ricarica la pagina/); assert.equal(writes,0);
 });
