@@ -219,6 +219,16 @@
   var cur = [], draftTimer = null, draftPending = null, draftOwner = null;
   function draftIdentity() { return [MODE, state.n, state.id || '', state.word, state.rows.join(',')].join('|'); }
   function draftSlot() { return SK + 'draft:' + MODE; }
+  // Il diario della singola scheda è immediato e minuscolo: non dipende da pagehide,
+  // che durante un refresh molto rapido non sempre viene eseguito. La copia locale
+  // condivisa resta differita, così non blocca la digitazione con operazioni più grandi.
+  function readDraftSession(k) {
+    try { var raw = sessionStorage.getItem(k); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function validDraft(d, identity) {
+    return d && d.identity === identity && typeof d.text === 'string' && /^[a-zàèìòù]{0,5}$/.test(d.text);
+  }
+  function draftTime(d) { return d && typeof d.at === 'number' && isFinite(d.at) ? d.at : 0; }
   function flushDraft() {
     clearTimeout(draftTimer); draftTimer = null;
     var d = draftPending; draftPending = null;
@@ -227,19 +237,30 @@
     var obj = store(SK + (d.mode === 'daily' ? 'state' : 'inf'));
     var st = d.mode === 'daily' ? obj : obj && obj.state;
     if (st && (!Array.isArray(st.rows) || st.status !== 'playing' || [d.mode, st.n, st.id || '', st.word, st.rows.join(',')].join('|') !== d.identity)) return;
-    store(SK + 'draft:' + d.mode, { identity: d.identity, text: d.text });
+    var k = SK + 'draft:' + d.mode, prev = store(k);
+    if (validDraft(prev, d.identity) && draftTime(prev) > d.at) return;
+    store(k, { identity: d.identity, text: d.text, at: d.at });
   }
   function queueDraft() {
     if (LOCKED || state.status !== 'playing') return;
     draftOwner = draftIdentity();
-    draftPending = { mode: MODE, identity: draftOwner, text: cur.join('') };
-    clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 120);
+    draftPending = { mode: MODE, identity: draftOwner, text: cur.join(''), at: Date.now() };
+    clearTimeout(draftTimer);
+    try {
+      sessionStorage.setItem(draftSlot(), JSON.stringify(draftPending));
+      draftTimer = setTimeout(flushDraft, 120);
+    } catch (e) {
+      // Storage di sessione bloccato: tenta direttamente la piccola copia locale.
+      flushDraft();
+    }
   }
   function restoreDraft() {
     draftOwner = draftIdentity();
     if (LOCKED || state.status !== 'playing') return;
-    var d = store(draftSlot());
-    if (d && d.identity === draftOwner && typeof d.text === 'string' && /^[a-zàèìòù]{0,5}$/.test(d.text)) {
+    var k = draftSlot(), d = store(k), own = readDraftSession(k);
+    if (!validDraft(d, draftOwner)) d = null;
+    if (validDraft(own, draftOwner) && (!d || draftTime(own) >= draftTime(d))) d = own;
+    if (d) {
       cur = chars(d.text); paintRow(state.rows.length, cur); markCursor();
     }
   }
