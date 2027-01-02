@@ -161,3 +161,12 @@ Come funziona: quattro attributi sull'elemento `<html>` (`data-font`, `data-shap
 ## Anteprima
 
 `?anteprima` (solo prima del 1° gennaio 2027): statistiche di prova separate e marcate come tali, e pulsante «Nuova partita di prova» per cambiare parola senza aspettare mezzanotte. Nel gioco ufficiale il pulsante non esiste.
+
+## Consolidamento 1.0 (2 gennaio 2027)
+
+- Le lettere non ancora inviate vengono salvate in locale dopo 120 ms (salvataggio immediato in uscita, cambio modalità e standby), separate dalla partita conclusa e dall'infinita. Identità e righe confermate impediscono il ripristino su una partita diversa. Non entrano nei backup JSON v2. Le due schede non sovrascrivono i progressi confermati; a parità di partita/righe la bozza più recente è quella ripristinata.
+- In Europe/Rome la rivelazione in corso può concludersi prima del cambio pagina. L'infinita non viene interrotta. Verifica anche al ritorno dal background o dalla cache di navigazione.
+- Prefetch delle definizioni solo se supportato, senza eseguirle durante la digitazione; caricamento reale al risultato. Callback tardive ignorate se cambia la partita.
+- Backup con nome datato, anteprima dell'unione e conferma; annullare o scegliere un file non valido non modifica i progressi.
+- Oltre 750 battute uniche, 20 argomenti e oltre 400 parole associate; le battute sulla parola giocata non svelano nulla sulla soluzione. Il peperoncino alterna reazioni contestuali e casuali; scelte rare 20% se presenti, sacchetti per gruppo e memoria locale delle ultime 40 battute. La battuta finale resta coerente col risultato.
+- Test aggiuntivi: `node tests/consolidamento.cjs`.
