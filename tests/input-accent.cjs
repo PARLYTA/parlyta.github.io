@@ -33,6 +33,7 @@ class Clock extends Date { constructor(...a){super(...(a.length?a:['2027-01-02T1
 const ctx = {console, TextDecoder, Uint8Array, atob, Intl, Date:Clock,
   Math:Object.create(Math), location:{search:''}, addEventListener(){},
   localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=String(v),removeItem:k=>delete storage[k]},
+  sessionStorage:{setItem(){},getItem(){return null;}},
   document:{documentElement:el(), body:el(), createElement:el, getElementById:get},
   setTimeout(f,ms){timers.push([f,ms]);return timers.length;}, clearTimeout(){}
 };

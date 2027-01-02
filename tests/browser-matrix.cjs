@@ -3,7 +3,7 @@
    node tests/browser-matrix.cjs chromium|firefox|webkit
    Server effimero localhost; nessun dato o servizio PARLYTA reale. */
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
-const engine=process.argv[2]||'chromium', pw=require('playwright'),root=path.resolve(__dirname,'..');
+const draftOnly=process.argv.includes('--draft-only'),engine=process.argv[2]||'chromium', pw=require('playwright'),root=path.resolve(__dirname,'..');
 const MIME={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.woff2':'font/woff2','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{try{
  const file=path.resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -22,11 +22,17 @@ async function run(){
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.clock.setFixedTime(new Date('2027-01-03T10:00:00Z'));await page.goto(url);await page.locator('#board .tile').first().waitFor();
   await page.evaluate(()=>document.fonts.ready);
-  await page.keyboard.type('caff');await page.locator('#keyboard button[data-k="è"]').click();
-  assert.equal(await page.locator('#board .row').first().locator('.tile').allTextContents().then(x=>x.join('')),'caffè');
-  await page.reload();await page.locator('#board .tile').first().waitFor();
-  assert.equal(await page.locator('#board .row').first().locator('.tile').allTextContents().then(x=>x.join('')),'caffè');
-  for(let i=0;i<5;i++)await page.locator('#keyboard button[data-k="Canc"]').click();
+  for(let trial=0;trial<(draftOnly?3:1);trial++){
+    await page.keyboard.type('caff');await page.locator('#keyboard button[data-k="è"]').click();
+    assert.equal(await page.locator('#board .row').first().locator('.tile').allTextContents().then(x=>x.join('')),'caffè',`${engine} ${w}x${h} trial ${trial}: input`);
+    await page.reload();await page.locator('#board .tile').first().waitFor();
+    assert.equal(await page.locator('#board .row').first().locator('.tile').allTextContents().then(x=>x.join('')),'caffè',`${engine} ${w}x${h} trial ${trial}: reload`);
+    for(let i=0;i<5;i++)await page.locator('#keyboard button[data-k="Canc"]').click();
+    await page.reload();await page.locator('#board .tile').first().waitFor();
+    assert.equal(await page.locator('#board .row').first().locator('.tile').allTextContents().then(x=>x.join('')),'',`${engine} ${w}x${h} trial ${trial}: empty reload`);
+    if(draftOnly)total++;
+  }
+  if(draftOnly){if(errors.length)problems.push({viewport:[w,h],errors});await context.close();continue;}
   // Geometry uses actual rendered CSS for every combination; rotate secondary switches.
   const results=await page.evaluate(()=>{
     const root=document.documentElement,app=document.querySelector('#app'),proof=document.querySelector('#proof');

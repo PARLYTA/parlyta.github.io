@@ -164,7 +164,7 @@ Come funziona: quattro attributi sull'elemento `<html>` (`data-font`, `data-shap
 
 ## Consolidamento 1.0 (2 gennaio 2027)
 
-- Le lettere non ancora inviate vengono salvate in locale dopo 120 ms (salvataggio immediato in uscita, cambio modalità e standby), separate dalla partita conclusa e dall'infinita. Identità e righe confermate impediscono il ripristino su una partita diversa. Non entrano nei backup JSON v2. Le due schede non sovrascrivono i progressi confermati; a parità di partita/righe la bozza più recente è quella ripristinata.
+- Le lettere non ancora inviate vengono registrate immediatamente in un piccolo diario di sessione per scheda, anche se il browser non esegue gli eventi di uscita, e replicate in locale dopo 120 ms (o subito in uscita, cambio modalità e standby), separate dalla partita conclusa e dall'infinita. Identità e righe confermate impediscono il ripristino su una partita diversa. Non entrano nei backup JSON v2. Le due schede non sovrascrivono i progressi confermati; a parità di partita/righe la bozza più recente è quella ripristinata.
 - In Europe/Rome la rivelazione in corso può concludersi prima del cambio pagina. L'infinita non viene interrotta. Verifica anche al ritorno dal background o dalla cache di navigazione.
 - Prefetch delle definizioni solo se supportato, senza eseguirle durante la digitazione; caricamento reale al risultato. Callback tardive ignorate se cambia la partita.
 - Backup con nome datato, anteprima dell'unione e conferma; annullare o scegliere un file non valido non modifica i progressi.
