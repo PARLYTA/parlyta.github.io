@@ -1,0 +1,40 @@
+<!doctype html><html lang="it" data-mode="inf"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PARLYTA · Modalità extra</title>
+<meta name="description" content="Parlyta: sei tentativi, una parola, un po’ di peperoncino.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PARLYTA">
+<meta property="og:title" content="PARLYTA">
+<meta property="og:description" content="Sei tentativi, una parola, un po’ di peperoncino.">
+<meta property="og:url" content="https://parlyta.github.io/">
+<meta property="og:locale" content="it_IT">
+<meta property="og:image" content="https://parlyta.github.io/img/anteprima.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PARLYTA: il logo, il peperoncino e una riga di tessere colorate">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fffcfa">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" as="image" href="img/neutral.webp">
+<script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=20270102-5">
+<link rel="stylesheet" href="zen.css">
+<link rel="stylesheet" href="modes.css"></head>
+<body><main id="app">
+<header><div class="side"><a class="icon" href="./" aria-label="Torna alla parola del giorno">‹</a><button type="button" class="mascot" id="mascot" aria-label="Peperoncino: battuta"><img class="mimg" id="mascot-img" src="img/neutral.webp" alt=""></button></div><h1 class="logo"><img src="img/logo.webp" alt="PARLYTA" width="1400" height="299"></h1><div class="side right"><button id="mode-records" class="icon" type="button" aria-label="Record locali">★</button><button id="mode-select" class="icon" type="button" aria-label="Scegli modalità">☰</button></div></header>
+<div id="proof"><strong id="mode-name">Modalità extra</strong><span id="mode-meter"></span></div>
+<div id="board" aria-label="Griglia di gioco"></div>
+<div id="mode-feedback" role="status" aria-live="polite"></div>
+<div id="keyboard" aria-label="Tastiera"></div>
+<div id="mode-end" hidden><p id="mode-result" role="status"></p><button id="mode-next" class="primary" type="button">Prossima parola</button><button id="mode-share" class="ghost" type="button" hidden>Condividi risultato</button><button id="mode-again" class="ghost" type="button">Modalità</button></div>
+</main>
+<div id="mode-picker" class="modal" role="dialog" aria-modal="true" aria-labelledby="mode-title"><div class="sheet"><button type="button" class="close" id="mode-close" aria-label="Chiudi">✕</button><h2 id="mode-title">Modalità extra</h2><p class="fine">Beta locale: progressi separati dalla parola del giorno.</p><div class="mode-options"><button class="ghost" type="button" data-mode-start="inferno"><strong>🌶 Inferno</strong><span>6 tentativi. Conserva lettere giuste e presenti.</span></button><button class="ghost" type="button" data-mode-start="blitz"><strong>⚡ Blitz</strong><span>3 minuti. Risolvi più parole possibili.</span></button><button class="ghost" type="button" data-mode-start="sfida"><strong>↗ Sfida un amico</strong><span>Stessa parola da un link privato; confronto manuale.</span></button></div><p id="mode-link-note" class="fine" hidden></p><input id="mode-link-value" aria-label="Link della sfida" readonly hidden><button type="button" class="ghost" id="mode-copy" hidden>Copia link della sfida</button><a class="ghost" href="./">Parola del giorno</a></div></div>
+<div id="mode-stats" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mode-stats-title"><div class="sheet"><button type="button" class="close" id="mode-stats-close" aria-label="Chiudi">✕</button><h2 id="mode-stats-title">Record locali</h2><div id="mode-record-list"></div><button id="mode-export" class="ghost" type="button">Esporta backup modalità extra</button><button id="mode-import" class="ghost" type="button">Importa backup modalità extra</button><input id="mode-file" type="file" accept=".json,application/json" hidden></div></div>
+<script src="data/answers.js"></script><script src="data/valid.js"></script><script src="data/themes.js"></script><script src="data/battute.js?v=20270102-5"></script><script src="modes-core.js"></script><script src="modes-ui.js"></script></body></html>
