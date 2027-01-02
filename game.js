@@ -152,10 +152,26 @@
     var g = chars(guess), a = chars(word || SOL.word), left = {}, out = ev.slice(), i, k;
     for (i = 0; i < LEN; i++) if (g[i] !== a[i]) left[a[i]] = (left[a[i]] || 0) + 1;
     for (i = 0; i < LEN; i++) if (ev[i] === 'p') left[g[i]]--;
-    for (var pass = 0; pass < 2; pass++) for (i = 0; i < LEN; i++) {
-      var vs = ACCM[g[i]]; if (ev[i] !== 'a' || out[i] === 'x' || !vs) continue;
+    // Prima la sede esatta: anche se la vocale liscia risultava gialla per una seconda
+    // occorrenza senza accento altrove, la tessera deve segnalare l'accento mancante.
+    // La valutazione effettiva (ev) non cambia mai.
+    var displaced = [];
+    for (i = 0; i < LEN; i++) {
+      var vs = ACCM[g[i]];
+      if (ev[i] === 'c' || !vs || vs.indexOf(a[i]) < 0 || !(left[a[i]] > 0)) continue;
+      if (out[i] === 'p') displaced.push(g[i]);
+      out[i] = 'x'; left[a[i]]--;
+    }
+    // Se c'e' un'altra occorrenza libera della vocale liscia, conserva anche la
+    // presenza normale su quella tessera. Non aggiungere mai un giallo in piu'.
+    displaced.forEach(function (ch) {
+      for (var j = 0; j < LEN; j++) if (g[j] === ch && out[j] === 'a') { out[j] = 'p'; break; }
+    });
+    // Altrove l'aiuto usa soltanto tessere assenti: un giallo normale ha priorita'.
+    for (i = 0; i < LEN; i++) {
+      var vs = ACCM[g[i]]; if (out[i] !== 'a' || !vs) continue;
       for (k = 0; k < vs.length; k++) {
-        if ((left[vs[k]] || 0) > 0 && (pass === 1 || a[i] === vs[k])) { out[i] = 'x'; left[vs[k]]--; break; }   // prima il posto giusto, poi gli altri
+        if ((left[vs[k]] || 0) > 0) { out[i] = 'x'; left[vs[k]]--; break; }
       }
     }
     return out;
@@ -203,7 +219,7 @@
   var cur = [];
   var busy = false;
   var keyState = {};
-  var rowEls = [], keyEls = {}, heatEls = [];
+  var rowEls = [], keyEls = {}, heatEls = [], cursorTile = null, enterKey = null;
 
   /* modalità infinita: dopo la parola del giorno si può continuare con parole a caso.
      Ordine proprio di ogni dispositivo (seme casuale), senza le parole dei prossimi 400 giorni. Statistiche a parte. */
@@ -738,10 +754,10 @@
         if (k === '_') { var sp = document.createElement('div'); sp.className = 'kspace'; row.appendChild(sp); return; }
         var b = document.createElement('button'); b.type = 'button'; b.className = 'key';
         b.setAttribute('data-k', k);
-        if (k === 'Invio') { b.className += ' enter'; b.textContent = 'Invio'; b.setAttribute('aria-label', 'Invio'); }
+        if (k === 'Invio') { enterKey = b; b.className += ' enter'; b.textContent = 'Invio'; b.setAttribute('aria-label', 'Invio'); }
         else if (k === 'Canc') { b.className += ' del'; b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M22 3H7c-.7 0-1.2.3-1.6.9L0 12l5.4 8.1c.4.6.9.9 1.6.9h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-3 12.6L17.6 17 14 13.4 10.4 17 9 15.6l3.6-3.6L9 8.4 10.4 7 14 10.6 17.6 7 19 8.4 15.4 12l3.6 3.6z"/></svg>'; b.setAttribute('aria-label', 'Cancella'); }
         else { b.textContent = k; if (ACCENTS.indexOf(k) >= 0) b.className += ' accent'; keyEls[k] = b; }
-        b.addEventListener('click', function () { press(k); b.blur(); });
+        b.addEventListener('click', function (e) { press(k); if (e.detail !== 0) b.blur(); });
         row.appendChild(b);
       });
       kb.appendChild(row);
@@ -753,16 +769,19 @@
     t.setAttribute('aria-label', 'Tentativo ' + (r + 1) + ', lettera ' + (i + 1) + ': ' + (letter ? letter.toUpperCase() + (ev ? ', ' + SRTXT[ev] : '') : 'vuota'));
   }
   function say_sr(text) { var el = $('sr'); if (!el) return; el.textContent = ''; setTimeout(function () { el.textContent = text; }, 40); }
+  function paintTile(t, r, i, letter, ev) {
+    var value = letter || '', visual = ev ? CLS[ev] : value ? 'filled' : null;
+    // Non riscrivere il DOM (e non riavviare animazioni) se non e' cambiato niente.
+    if (t.textContent === value && t.getAttribute('data-s') === visual) return;
+    if (t.textContent !== value) t.textContent = value;
+    setTileLabel(t, r, i, value, ev);
+    if (t.getAttribute('data-s') !== visual) {
+      if (visual) t.setAttribute('data-s', visual); else t.removeAttribute('data-s');
+    }
+  }
   function paintRow(r, letters, evals) {
     var tiles = tilesOf(r);
-    for (var i = 0; i < LEN; i++) {
-      var t = tiles[i];
-      t.textContent = letters[i] || '';
-      setTileLabel(t, r, i, letters[i], evals && evals[i]);
-      if (evals) t.setAttribute('data-s', CLS[evals[i]]);
-      else if (letters[i]) t.setAttribute('data-s', 'filled');
-      else t.removeAttribute('data-s');
-    }
+    for (var i = 0; i < LEN; i++) paintTile(tiles[i], r, i, letters[i], evals && evals[i]);
   }
   function paintKeys() {
     Object.keys(keyEls).forEach(function (k) {
@@ -785,20 +804,28 @@
   function press(k) {
     if (LOCKED || busy || state.status !== 'playing') return;
     if (k === 'Invio') return submit();
-    if (k === 'Canc') { cur.pop(); SND.del(); paintRow(state.rows.length, cur); return markCursor(); }
+    var r = state.rows.length;
+    if (k === 'Canc') {
+      if (!cur.length) return;
+      cur.pop(); paintTile(tilesOf(r)[cur.length], r, cur.length, '', null);
+      markCursor(); SND.del(); return;
+    }
     if (cur.length < LEN) {
-      cur.push(k); SND.key(); paintRow(state.rows.length, cur); markCursor();
-      if (state.rows.length === TRIES - 1) buzz(7);   // ultimo tentativo: ogni tasto "batte"
+      var i = cur.length;
+      cur.push(k); paintTile(tilesOf(r)[i], r, i, k, null); markCursor(); SND.key();
+      if (r === TRIES - 1) buzz(7);   // ultimo tentativo: ogni tasto "batte"
     }
   }
   /* cursore lampeggiante sulla prossima tessera e Invio che pulsa quando la parola e' completa */
   function markCursor() {
-    Array.prototype.forEach.call(document.querySelectorAll('.tile.cursor'), function (t) { t.classList.remove('cursor'); });
-    var en = document.querySelector('.key.enter'); if (en) en.classList.remove('ready');
-    var r = state.rows.length;
-    if (LOCKED || state.status !== 'playing' || r >= TRIES) return;
-    var t = tilesOf(r)[cur.length]; if (t) t.classList.add('cursor');
-    if (en && cur.length === LEN) en.classList.add('ready');
+    var r = state.rows.length, playing = !LOCKED && state.status === 'playing' && r < TRIES;
+    var t = playing ? tilesOf(r)[cur.length] || null : null;
+    if (cursorTile !== t) {
+      if (cursorTile) cursorTile.classList.remove('cursor');
+      if (t) t.classList.add('cursor');
+      cursorTile = t;
+    }
+    if (enterKey) enterKey.classList.toggle('ready', playing && cur.length === LEN);
   }
   /* peperoncino accanto a ogni riga: prende il colore del nostro peperoncino (blu = lontano, grigio, giallo, rosso = caldo) */
   function heatId(r) {
@@ -1725,7 +1752,7 @@
       rowEls[r].className = 'row';
       Array.prototype.forEach.call(tilesOf(r), function (t) { t.classList.remove('wave', 'reveal', 'r-correct', 'r-present', 'r-absent', 'r-half', 'hold', 'cursor'); t.style.animationDelay = ''; });
     }
-    keyState = {}; paintKeys(); cur = []; busy = false;
+    keyState = {}; paintKeys(); cur = []; busy = false; cursorTile = null;
   }
   function restoreGame() {
     state.rows.forEach(function (g, r) { var ev = accentView(evaluate(g, SOL.word), g); reveal(r, g, ev, null, true); noteKeys(g, ev); });
