@@ -996,6 +996,7 @@
     var shortN = n > 9999 ? '9999+' : String(n);
     $('streak-n').textContent = String(n); $('streak').setAttribute('data-d', String(Math.min(3, String(n).length)));
     $('sflame-n').textContent = shortN; $('sflame').setAttribute('data-d', String(shortN.length));
+    var innerN = $('sflame-inner-n'); if (innerN) innerN.textContent = shortN;
     var msg = alive ? 'Serie: ' + n + (n === 1 ? ' giorno' : ' giorni') + ' di fila' + (risk ? '. Gioca oggi per non perderla' : '') : '';
     $('streak').setAttribute('aria-label', msg || 'Serie di vittorie'); $('streak').title = msg;
     $('btn-stats').setAttribute('aria-label', 'Risultati e statistiche' + (msg ? '. ' + msg : ''));

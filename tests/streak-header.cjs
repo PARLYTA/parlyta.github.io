@@ -52,6 +52,7 @@ function scenario(env, n, dayOffset, bump) {
   if (bump && alive) assert(get('sflame').classes.has('bump'));
   const short = n > 9999 ? '9999+' : String(n);
   assert.equal(get('sflame-n').textContent, short);
+  assert.equal(get('sflame-inner-n').textContent, short);
   assert.equal(get('sflame').attrs['data-d'], String(short.length));
   assert.equal(get('streak-n').textContent, String(n)); // PC invariato
   const label = get('btn-stats').attrs['aria-label'];
