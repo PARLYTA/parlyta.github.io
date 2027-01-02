@@ -1,0 +1,36 @@
+name: Proibita beta QA
+on:
+  pull_request:
+    paths:
+      - 'modes*'
+      - 'tests/modes-core.cjs'
+      - 'tests/proibita-browser.cjs'
+      - '.github/workflows/qa-proibita.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  motore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/modes-core.cjs
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts playwright@1.51.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/proibita-browser.cjs ${{ matrix.engine }}

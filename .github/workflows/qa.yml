@@ -35,4 +35,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --ignore-scripts playwright@1.51.1
       - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/browser-matrix.cjs ${{ matrix.engine }} --draft-only
       - run: node tests/browser-matrix.cjs ${{ matrix.engine }}
