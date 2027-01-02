@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict');
+global.window=global;
+require('../data/answers.js');require('../data/valid.js');require('../data/themes.js');
+const M=require('../modes-core.js');
+const now=Date.parse('2027-01-02T10:00:00Z'),day=M.day(now);let n=0;
+function test(name,fn){fn();n++;console.log('OK '+name);}
+const make=(mode,seed=12)=>M.make(mode,seed,now,'local-'+mode);
+const copy=s=>JSON.parse(JSON.stringify(s));
+test('Rome midnight and DST',()=>{assert.equal(day,2);assert.equal(M.day(Date.parse('2027-01-02T23:00:00Z')),3);assert.equal(M.day(Date.parse('2027-07-01T22:00:00Z')),183);});
+test('pool contains genuine, distinct accepted words',()=>{let p=M.pool(day);assert.ok(p.length>5000);assert.equal(new Set(p).size,p.length);assert.ok(p.every(w=>M.valid(w)&&w.length===5));});
+test('determinism for identical issue and seed',()=>{const a=make('blitz'),b=make('blitz');for(let i=0;i<30;i++){a.index=i;b.index=i;assert.equal(M.word(a),M.word(b));}assert.equal(new Set(Array.from({length:30},(_,i)=>M.word({...a,index:i}))).size,30);});
+test('exact duplicates',()=>assert.deepEqual(M.evaluate('pappa','pasta'),['c','c','a','a','c']));
+test('accent matching',()=>assert.deepEqual(M.accentView(M.evaluate('caffe','caffè'),'caffe','caffè'),['c','c','c','c','x']));
+test('hard-mode correct positions and duplicate count',()=>{assert.match(M.hardError(['pappa'],'pappa','pasta'),/posizione/);assert.match(M.hardError(['appla'],'tappa','pasta'),/almeno|posizione/);assert.equal(M.hardError(['pappa'],'pappa','pappa'),'');});
+test('all modes win and persist cleanly',()=>{for(const mode of ['inferno','blitz','sfida']){const s=make(mode);if(mode==='sfida')s.id='sfida:'+M.token(s);assert.ok(M.validState(s));const result=M.attempt(s,M.word(s),now);assert.equal(result.round,'won');assert.equal(s.wins,1);assert.equal(s.rounds,1);assert.ok(M.validState(s));assert.equal(s.status,mode==='blitz'?'playing':'done');assert.ok(M.attempt(s,M.word(s),now).error);}});
+test('invalid words never consume attempts',()=>{const s=make('blitz');for(const w of ['abc','zzzzz','__proto__',null,'12345']){assert.ok(M.attempt(s,w,now).error);assert.equal(s.rows.length,0);assert.equal(s.rev,0);}});
+test('six misses, next, wins and expiration',()=>{const s=make('blitz'),w=M.word(s);let miss=M.pool(day).find(x=>x!==w);for(let i=0;i<6;i++)assert.ok(!M.attempt(s,miss,now+i).error);assert.equal(s.round,'lost');assert.equal(s.rounds,1);assert.equal(s.wins,0);assert.ok(M.validState(s));assert.ok(M.next(s,now+1000));assert.equal(s.index,1);assert.equal(s.rows.length,0);assert.ok(M.validState(s));assert.ok(!M.next(s,now+1000));assert.equal(M.expire(s,now+179999),false);assert.equal(M.expire(s,now+180000),true);assert.equal(s.status,'done');assert.ok(M.validState(s));assert.ok(!M.next(s,now+180001));});
+test('timer persists absolute deadline, cannot submit at zero',()=>{const s=copy(make('blitz'));assert.ok(M.attempt(s,M.word(s),now+180000).error);assert.equal(s.wins,0);assert.equal(s.rows.length,0);assert.equal(s.status,'done');});
+test('challenge links deterministic without answer and expire after seven days',()=>{const a=make('sfida'),t=M.token(a),b=M.parseToken(t,now+7*864e5);assert.equal(M.word(a),M.word(b));assert.equal(b.id,'sfida:'+t);assert.throws(()=>M.parseToken(t,now+8*864e5));assert.throws(()=>M.parseToken('xyz',now));assert.throws(()=>M.parseToken('0002-0000000c',now));});
+test('safe import, repeat idempotent and older revision never wins',()=>{let a=make('blitz'),b=copy(a);M.attempt(b,M.word(b),now);let out=M.mergeRecords({[a.id]:a},{[b.id]:b});assert.equal(out[b.id].rev,b.rev);assert.deepEqual(M.mergeRecords(out,{[a.id]:a}),out);assert.deepEqual(M.mergeRecords(out,{[b.id]:b}),out);for(const patch of [{v:2},{rows:['zzzzz']},{round:'won'},{wins:20},{deadline:NaN},{id:'constructor'},{issued:99999}])assert.equal(M.validState({...a,...patch}),false);});
+console.log(n+' test gruppi superati');
