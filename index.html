@@ -26,7 +26,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="img/neutral.webp">
 <script>try{var S=JSON.parse(localStorage.getItem('parlyta:settings')||'{}'),H=document.documentElement,T=S.theme||'auto';if(T==='auto')T=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';H.setAttribute('data-theme',T);H.setAttribute('data-palette',S.palette||'tramonto');H.setAttribute('data-contrast',S.contrast?'1':'0');H.setAttribute('data-marks',S.marks?'1':'0');var V={font:['fraunces','source-serif','atkinson','space-grotesk','plex-mono'],shape:['pebble','circle','squircle','square','mineral'],effects:['original','reduced','flat']},g=function(k,d){return V[k].indexOf(S[k])<0?d:S[k]},F=g('font','fraunces');H.setAttribute('data-font',F);H.setAttribute('data-shape',g('shape','pebble'));H.setAttribute('data-effects',g('effects','original'));if(S.muted===true)H.setAttribute('data-muted','1');var P={'source-serif':'sourceserif-600','atkinson':'atkinson-700','space-grotesk':'spacegrotesk-600','plex-mono':'plexmono-600'}[F];if(P){var L=document.createElement('link');L.rel='preload';L.as='font';L.type='font/woff2';L.crossOrigin='';L.href='fonts/'+P+'.woff2';document.head.appendChild(L)}}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=20270102-2">
+<link rel="stylesheet" href="style.css?v=20270102-3">
 <link rel="stylesheet" href="zen.css">
 </head>
 <body>
@@ -42,7 +42,7 @@
     <div class="side right">
       <button class="icon" id="btn-stats" aria-label="Risultati e statistiche" title="Risultati e statistiche">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
-        <span class="sflame" id="sflame" aria-hidden="true"><svg class="sf-svg" viewBox="0 0 64 80" aria-hidden="true" focusable="false"><defs><linearGradient id="sfg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--f-tip)"/><stop offset="1" style="stop-color:var(--f-base)"/></linearGradient></defs><g class="sf-g"><path fill="url(#sfg2)" d="M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z"/><path class="sf-core" d="M32 33C36 43 46 49 46 62C46 71 40 77 32 77C24 77 18 71 18 62C18 49 28 43 32 33Z"/></g></svg><b id="sflame-n">0</b></span>
+        <span class="sflame" id="sflame" aria-hidden="true"><svg class="sf-svg" viewBox="0 0 64 80" aria-hidden="true" focusable="false"><defs><linearGradient id="sfg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--f-tip)"/><stop offset="1" style="stop-color:var(--f-base)"/></linearGradient></defs><g class="sf-g"><path fill="url(#sfg2)" d="M32 2C36 16 52 26 52 48C52 66 43 78 32 78C21 78 12 66 12 48C12 38 17 31 22 26C23 33 26 36 29 37C27 26 28 12 32 2Z"/><path class="sf-core" d="M32 33C36 43 46 49 46 62C46 71 40 77 32 77C24 77 18 71 18 62C18 49 28 43 32 33Z"/></g><text id="sflame-inner-n" class="sf-num" x="32" y="57" text-anchor="middle" dominant-baseline="central" display="none">0</text></svg><b id="sflame-n">0</b></span>
       </button>
       <button class="icon" id="btn-settings" aria-label="Impostazioni">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.4h-4a.5.5 0 0 0-.5.4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
@@ -251,6 +251,6 @@
 <script src="data/config.js"></script>
 <script src="sound.js"></script>
 <script src="progress.js?v=20270102-1"></script>
-<script src="game.js?v=20270102-2"></script>
+<script src="game.js?v=20270102-3"></script>
 </body>
 </html>
