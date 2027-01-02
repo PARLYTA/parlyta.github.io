@@ -216,7 +216,33 @@
       else st.streak = 0;
     });
   }
-  var cur = [];
+  var cur = [], draftTimer = null, draftPending = null, draftOwner = null;
+  function draftIdentity() { return [MODE, state.n, state.id || '', state.word, state.rows.join(',')].join('|'); }
+  function draftSlot() { return SK + 'draft:' + MODE; }
+  function flushDraft() {
+    clearTimeout(draftTimer); draftTimer = null;
+    var d = draftPending; draftPending = null;
+    if (!d || LOCKED || (d.mode === 'daily' && !TEST && dayStale())) return;
+    // Un'altra scheda puo' avere gia' avanzato la partita: non sovrascrivere la sua bozza.
+    var obj = store(SK + (d.mode === 'daily' ? 'state' : 'inf'));
+    var st = d.mode === 'daily' ? obj : obj && obj.state;
+    if (st && (!Array.isArray(st.rows) || st.status !== 'playing' || [d.mode, st.n, st.id || '', st.word, st.rows.join(',')].join('|') !== d.identity)) return;
+    store(SK + 'draft:' + d.mode, { identity: d.identity, text: d.text });
+  }
+  function queueDraft() {
+    if (LOCKED || state.status !== 'playing') return;
+    draftOwner = draftIdentity();
+    draftPending = { mode: MODE, identity: draftOwner, text: cur.join('') };
+    clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 120);
+  }
+  function restoreDraft() {
+    draftOwner = draftIdentity();
+    if (LOCKED || state.status !== 'playing') return;
+    var d = store(draftSlot());
+    if (d && d.identity === draftOwner && typeof d.text === 'string' && /^[a-zàèìòù]{0,5}$/.test(d.text)) {
+      cur = chars(d.text); paintRow(state.rows.length, cur); markCursor();
+    }
+  }
   var busy = false;
   var keyState = {};
   var rowEls = [], keyEls = {}, heatEls = [], cursorTile = null, enterKey = null;
@@ -458,9 +484,9 @@
     flushExt(); return true;
   }
   function applyExternal() {
-    var keep = cur.slice();
+    var keep = draftOwner === draftIdentity() ? cur.slice() : null;
     hideBubble(); stopRain(); resetBoard(); restoreGame(); modeUI(); updateStreak();
-    if (state.status === 'playing') { cur = keep.slice(0, LEN); paintRow(state.rows.length, cur); markCursor(); }
+    if (state.status === 'playing') { if (keep) { cur = keep.slice(0, LEN); paintRow(state.rows.length, cur); markCursor(); } else restoreDraft(); }
     else {
       finish(state.status === 'won', state.rows.length - 1, true);
       evalMedals();
@@ -472,7 +498,7 @@
   }
   function putMeta() { if (!LOCKED && PG && syncStored()) extDirty = true; store(SK + 'meta', META); }
   window.addEventListener('storage', function (e) {
-    if (LOCKED || !PG || (e.key && e.key.indexOf(SK) !== 0) || e.key === SK + 'backup1' || e.key === SK + 'backup2' || e.key === SK + 'backup3' || e.key === SK + 'backup4') return;
+    if (LOCKED || !PG || (e.key && e.key.indexOf(SK) !== 0) || e.key === SK + 'backup1' || e.key === SK + 'backup2' || e.key === SK + 'backup3' || e.key === SK + 'backup4' || (e.key && (e.key.indexOf(SK + 'draft:') === 0 || e.key.indexOf(SK + 'quip') === 0))) return;
     if (syncStored()) extDirty = true;
     flushExt();
   });
@@ -481,7 +507,7 @@
     if (syncStored()) extDirty = true;         // mai scrivere sopra cio' che un'altra scheda ha salvato nel frattempo
     if (MODE === 'daily') {
       if (stateWritable(state)) store(SK + 'state', state);
-      else if (!LOCKED && dayStale()) setTimeout(function () { location.reload(); }, 400);      // scheda del giorno prima: si ricarica, senza scrivere sul giorno nuovo
+      else if (!LOCKED && dayStale()) setTimeout(countdown, 400);      // scheda del giorno prima: si ricarica, senza scrivere sul giorno nuovo
       store(SK + 'stats', stats);
     }
     else { INF.state = state; INF.stats = stats; store(SK + 'inf', INF); }
@@ -808,11 +834,11 @@
     if (k === 'Canc') {
       if (!cur.length) return;
       cur.pop(); paintTile(tilesOf(r)[cur.length], r, cur.length, '', null);
-      markCursor(); SND.del(); return;
+      markCursor(); queueDraft(); SND.del(); return;
     }
     if (cur.length < LEN) {
       var i = cur.length;
-      cur.push(k); paintTile(tilesOf(r)[i], r, i, k, null); markCursor(); SND.key();
+      cur.push(k); paintTile(tilesOf(r)[i], r, i, k, null); markCursor(); queueDraft(); SND.key();
       if (r === TRIES - 1) buzz(7);   // ultimo tentativo: ogni tasto "batte"
     }
   }
@@ -902,6 +928,7 @@
     if (!VALID[guess]) { nope(r); return say(line(Q.inesistente, 'inesistente') || 'Parola non presente nel dizionario'); }
     if (staleCheck()) return;           // un'altra scheda ha fatto avanzare la partita: si riparte da quella
     var ev = evaluate(guess, SOL.word), evV = accentView(ev, guess), won = guess === SOL.word;
+    clearTimeout(draftTimer); draftPending = null; draftTimer = null; draftOwner = null;
     state.rows.push(guess); cur = [];
     if (won) state.status = 'won'; else if (state.rows.length >= TRIES) state.status = 'lost';
     var news = state.status !== 'playing' ? settle(won) : null;     // l'esito si decide e si registra adesso: la rivelazione e' solo grafica, ricaricare non cambia nulla
@@ -915,11 +942,11 @@
       if (!won) rowEffect(r, ev);
       updateHeat(r); setTension();
       var mid = mascotId;
-      if (state.status === 'won') say(line(QM[winKey(state.rows.length)], 'vittoria'), 2200);
-      else if (state.status === 'lost') say(line(Q.sconfitta, 'sconfitta'), 1800);
+      if (state.status === 'won') say(endSpeech(), 2200);
+      else if (state.status === 'lost') say(endSpeech(), 1800);
       else if (eggWordQuip(guess) || eggWallMaybe()) { }     // easter egg: battuta sulla parola giocata, o (rarissima) la quarta parete
       else if (TRIES - state.rows.length === 1 && Math.random() < .65) say(line(Q.ultima, 'ultima'), 3400);   // dopo il quinto tentativo: "ultima chance" al posto della reazione (65%)
-      else say(reactionLine(ev, mid), 2800);
+      else say(situationLine(guess, ev, evV) || reactionLine(ev, mid), 2800);
       if (state.status !== 'playing') finish(won, r, false, news);
       markCursor(); save();
       flushExt();
@@ -1006,7 +1033,8 @@
       })(i);
       chiliRain(); SND.rain(6);
     } else { SND.lose(); }      // la parola non esce piu' in una notifica: la mostra il pannello finale (lettere grandi + definizione)
-    setTimeout(function () { openStats(); }, won ? 2200 : 1800);
+    var ended = draftIdentity();
+    setTimeout(function () { if (draftIdentity() === ended && !anyOpen()) openStats(); }, won ? 2200 : 1800);
   }
   /* fiamma della serie giornaliera: cresce e cambia colore con i giorni; a PC accanto al logo, su telefono in linea prima della coppa */
   var TIERS = [100, 50, 30, 21, 14, 10, 7, 5, 3, 1];      // giorni di fila per ciascun livello di colore (10 = il piu' alto)
@@ -1113,16 +1141,31 @@
   var Q = window.PARLYTA_QUIPS || {}, bubbleT = null;
   /* ogni frase esce una volta prima che qualunque altra si ripeta; mai due uguali di fila */
   var BAGS = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var quipRecent = store(SK + 'quip-recent');
+  if (!Array.isArray(quipRecent)) quipRecent = [];
+  quipRecent = quipRecent.filter(function (x) { return typeof x === 'string'; }).slice(-40);
+  function quipId(t) { var h = 2166136261; for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
+  function rememberQuip(t) {
+    var id = quipId(t); quipRecent = quipRecent.filter(function (v) { return v !== id; }); quipRecent.push(id);
+    quipRecent = quipRecent.slice(-40); if (!LOCKED) store(SK + 'quip-recent', quipRecent); return t;
+  }
   function pick(list) {
     if (!list || !list.length) return '';
-    if (list.length === 1 || !BAGS) return list[Math.floor(Math.random() * list.length)];
+    if (list.length === 1 || !BAGS) return rememberQuip(list[Math.floor(Math.random() * list.length)]);
     var b = BAGS.get(list); if (!b) { b = { rest: [], last: -1 }; BAGS.set(list, b); }
     if (!b.rest.length) {
       for (var i = 0; i < list.length; i++) b.rest.push(i);
       for (var j = b.rest.length - 1; j > 0; j--) { var k = Math.floor(Math.random() * (j + 1)), t = b.rest[j]; b.rest[j] = b.rest[k]; b.rest[k] = t; }
       if (b.rest[b.rest.length - 1] === b.last) { var q = b.rest.shift(); b.rest.splice(Math.floor(b.rest.length / 2), 0, q); }
     }
-    b.last = b.rest.pop(); return list[b.last];
+    var ix = -1;
+    for (var j = b.rest.length - 1; j >= 0; j--) if (quipRecent.indexOf(quipId(list[b.rest[j]])) < 0) { ix = j; break; }
+    if (ix < 0) {
+      // Quando il gruppo è piccolo, scegli la meno recente tra quelle del sacchetto.
+      var oldest = Infinity;
+      for (var j = 0; j < b.rest.length; j++) { var age = quipRecent.indexOf(quipId(list[b.rest[j]])); if (age < oldest) { oldest = age; ix = j; } }
+    }
+    b.last = b.rest.splice(ix, 1)[0]; return rememberQuip(list[b.last]);
   }
   function hideBubble() { clearTimeout(bubbleT); var b = $('bubble'); if (b) b.hidden = true; document.querySelector('header').classList.remove('talk'); }
   /* contorno del fumetto: ovale irregolare (commenti) o scoppio a punte (insulti), con la codina verso il peperoncino */
@@ -1199,6 +1242,32 @@
     vittoria1: cat(Q.vittoria1, Q.vittoria), vittoria3: cat(Q.vittoria3, Q.vittoria), vittoria5: cat(Q.vittoria5, Q.vittoria), vittoria6: cat(Q.vittoria6, Q.vittoria)
   };
   var RARE = Q.rare || {};
+  function endSpeech() {
+    var key = draftIdentity() + '|' + state.status + '|' + (state.recoveredK || ''), k = SK + 'quip-end:' + MODE, prev = store(k);
+    if (prev && prev.key === key && typeof prev.text === 'string') return prev.text;
+    var text = state.status === 'won' ? line(QM[winKey(attemptsUsed())], 'vittoria') : line(Q.sconfitta, 'sconfitta');
+    if (!LOCKED) store(k, {key:key, text:text}); return text;
+  }
+  // Solo informazioni già visibili al momento della rivelazione, mai indizi nuovi.
+  function situationKey(guess, ev, visual, previous) {
+    var c = ev.filter(function (e) { return e === 'c'; }).length, p = ev.filter(function (e) { return e === 'p'; }).length;
+    if (previous.indexOf(guess) >= 0) return 'ripetuta';
+    if (visual.indexOf('x') >= 0) return 'accento';
+    if (previous.length) {
+      var last = evaluate(previous[previous.length-1], SOL.word), pc = last.filter(function (e) { return e === 'c'; }).length, pp = last.filter(function (e) { return e === 'p'; }).length;
+      if (c >= pc + 2) return 'rimonta';
+      if (c < pc) return 'passoIndietro';
+      if (c === pc && p === pp) return 'stallo';
+    }
+    if (previous.length === 0) return 'apertura';
+    if (/(.).*\1/.test(guess)) return 'doppie';
+    return '';
+  }
+  function situationLine(guess, ev, visual) {
+    var k = situationKey(guess, ev, visual, state.rows.slice(0,-1)), pool = Q.situazioni && Q.situazioni[k];
+    if (!pool || (ev.filter(function(e){return e==='c';}).length === 4 && k !== 'accento' && k !== 'ripetuta') || Math.random() >= .65) return '';
+    return line(pool, 'situazione');
+  }
   /* ordinarie 80%, rare 20% (se per quell'occasione ce ne sono) */
   function line(pool, rareKey) {
     var r = rareKey && RARE[rareKey];
@@ -1277,9 +1346,10 @@
   }
   function eggWordQuip(guess) {
     if (!eggOn() || ECFG.wordQuips === false) return false;
-    var e = Q.parole && Q.parole[guess];
-    if (!e || guess === SOL.word) return false;
-    say((e[1] && e[1].length && Math.random() < .2) ? pick(e[1]) : pick(e[0]), 3400); bumpCounter('quip');
+    var e = Q.parole && Q.parole[guess], group = Q.argomenti && Q.argomenti.find(function (g) { return g.words.indexOf(guess) >= 0; });
+    if ((!e && !group) || guess === SOL.word || state.rows.slice(0,-1).indexOf(guess) >= 0 || Math.random() >= .72) return false;
+    var chosen = e ? ((e[1] && e[1].length && Math.random() < .2) ? pick(e[1]) : pick(e[0])) : line(group.lines, 'tema');
+    say(chosen, 3400); bumpCounter('quip');
     return true;
   }
   function eggWallMaybe() {      // a ogni interazione con la mascotte (tocco o reazione a un tentativo) c'e' una piccola probabilita'
@@ -1377,10 +1447,11 @@
     document.body.appendChild(s);
   }
   function showDefs(force) {
-    var main = $('end-main'), more = $('end-more'), src = $('end-src');
+    var main = $('end-main'), more = $('end-more'), src = $('end-src'), identity = draftIdentity(), word = SOL.word;
     main.className = 'msg'; main.textContent = 'Carico la definizione…'; more.innerHTML = ''; src.hidden = true;
     loadDefs(function (err) {
-      var d = !err && window.PARLYTA_DEFS && window.PARLYTA_DEFS[SOL.word];
+      if (identity !== draftIdentity() || state.status === 'playing') return;
+      var d = !err && window.PARLYTA_DEFS && window.PARLYTA_DEFS[word];
       main.innerHTML = '';
       if (!d) {
         main.className = 'msg'; main.appendChild(document.createTextNode('Definizione non disponibile.'));
@@ -1403,8 +1474,7 @@
     $('end').hidden = !done;
     if (!done) return;
     var em = $('end-mascot'), eid = state.status === 'won' ? 'victory' : 'defeat';
-    var ql = state.status === 'won' ? QM[winKey(n)] : Q.sconfitta;
-    $('end-quip').textContent = ql && ql.length ? ql[((((state.n || 0) * 7 + n) % ql.length) + ql.length) % ql.length] : '';
+    $('end-quip').textContent = endSpeech();
     em.hidden = false; em.setAttribute('data-m', eid); em.src = 'img/' + eid + '.webp'; playMascot(em, eid, false);
     $('end-kicker').textContent = state.status === 'won' ? 'Risolto in ' + n + (n === 1 ? ' tentativo' : ' tentativi') : 'Non risolto';
     if ($('end-recovered-note')) $('end-recovered-note').hidden = !recoveredResult(state);
@@ -1700,8 +1770,8 @@
   function doExport() {
     try { syncStored(); } catch (e) { }                  // lo storico dell'export e' sempre completo, anche da una scheda rimasta aperta
     var blob = new Blob([JSON.stringify(packProgress())], { type: 'application/json' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'parlyta-' + (TEST ? 'prova-' : '') + 'progressi.json'; document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('File dei progressi salvato', 2400);
+    a.href = URL.createObjectURL(blob); a.download = 'parlyta-' + (TEST ? 'prova-' : '') + 'progressi-' + isoToday() + '.json'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Backup pronto · controlla i download', 2800);
   }
   /* ---- unione dei progressi (regole in progress.js): per ogni giorno vince il risultato migliore, griglia e storico dello stesso record;
      partite infinite unite per ID e senza doppioni; reimportare lo stesso file non cambia nulla; A<-B e B<-A danno lo stesso storico.
@@ -1729,6 +1799,13 @@
       var d, n;
       if (!TEST && dayStale()) { toast('Giorno cambiato: la pagina si aggiorna, poi importa di nuovo il file', 3200); setTimeout(function () { location.reload(); }, 2200); return; }      // scheda del giorno prima: non si tocca lo storico
       try { d = JSON.parse(String(fr.result)); } catch (e) { return toast('File non valido', 2600); }
+      // Anteprima validata e unione simulata: non toccare alcun progresso prima del consenso.
+      try {
+        var ctx = ctxP(), H = buildH(true), T = copyObj(D.state), preview = PG.mergeInto({ H: H, today: T }, d, ctx);
+        if (!window.confirm('Unire questo backup?\nGiornate aggiunte o migliorate: ' + preview.days + '\nPartite infinite aggiunte o migliorate: ' + preview.inf + '\nMedaglie nuove: ' + preview.medals + '\nPartita del giorno aggiornata: ' + (preview.today ? 'sì' : 'no') + '\nContatori precedenti: ' + (preview.legacy || preview.counters ? 'aggiornati' : 'invariati') + '\nI risultati migliori vengono conservati.')) return;
+      } catch (e) { return toast(e && e.message === 'ns' ? 'Backup di un ambiente diverso' : e && e.message === 'versione' ? 'Backup di una versione più recente' : 'File non valido', 3200); }
+      if (!TEST && dayStale()) return countdown();
+      flushDraft();
       try { var raw = {}; ['state', 'stats', 'inf', 'meta'].forEach(function (k) { var v = localStorage.getItem(SK + k); if (v !== null) raw[k] = v; }); localStorage.setItem(SK + 'backup2', JSON.stringify({ at: new Date().toISOString(), raw: raw })); } catch (e) { }   // copia di sicurezza prima di unire
       try { syncStored(); } catch (e) { }                  // prima si raccoglie quello che hanno salvato le altre schede
       try { n = mergeProgress(d); }
@@ -1774,11 +1851,11 @@
     }
     else { pr.textContent = 'Anteprima di prova: non conta per le statistiche'; pr.hidden = !TEST; }
   }
-  function switchBoard() { hideBubble(); stopRain(); resetBoard(); restoreGame(); modeUI(); }
+  function switchBoard() { hideBubble(); stopRain(); resetBoard(); restoreGame(); restoreDraft(); modeUI(); }
   function enterInfinite(resume) {
     if (LOCKED || busy) return;
     if ((MODE === 'daily' ? state : D.state).status === 'playing') { toast('Prima la parola del giorno', 2200); return; }   // l'infinita si sblocca solo dopo la parola del giorno
-    hideAll();
+    flushDraft(); hideAll();
     if (MODE === 'daily') D = { state: state, stats: stats, sol: SOL };
     syncStored();
     if (!INF.state || (!resume && INF.state.status !== 'playing')) newInfWord();
@@ -1790,8 +1867,8 @@
   }
   function enterDaily() {
     if (busy) return;
-    if (dateChanged) { store(SK + 'mode', null); location.reload(); return; }
-    hideAll();
+    if (dateChanged || (!TEST && dayStale())) { flushDraft(); store(SK + 'mode', null); location.reload(); return; }
+    flushDraft(); hideAll();
     MODE = 'daily'; state = D.state; stats = D.stats; SOL = D.sol;
     store(SK + 'mode', { m: 'daily', n: N_TODAY });
     switchBoard();
@@ -1808,7 +1885,7 @@
       return;
     }
     var n = nowParts();
-    if (n[0] !== P[0] || n[1] !== P[1] || n[2] !== P[2]) { if (MODE === 'inf') { dateChanged = true; return; } location.reload(); return; }
+    if (n[0] !== P[0] || n[1] !== P[1] || n[2] !== P[2]) { if (MODE === 'inf' || busy) { dateChanged = true; return; } location.reload(); return; }
     var now = Date.now() - TOFF * 864e5, next = zoneMidnight(P[0], P[1], P[2] + 1), s = Math.max(0, Math.floor((next - now) / 1000));   // in anteprima il giorno e' spostato (TOFF): anche l'ora corrente
     var p = function (x) { return ('0' + x).slice(-2); };
     $('countdown').textContent = Math.floor(s / 3600) + 'h ' + p(Math.floor(s / 60) % 60) + 'min ' + p(s % 60) + 's';
@@ -1821,7 +1898,7 @@
     applySettings(); buildBoard(); buildKeyboard();
     if (mq) { if (mq.addEventListener) mq.addEventListener('change', applySettings); else if (mq.addListener) mq.addListener(applySettings); }
     // ripristina la partita di oggi
-    restoreGame(); modeUI(); updateStreak(); if (!LOCKED) save();
+    restoreGame(); restoreDraft(); modeUI(); updateStreak(); if (!LOCKED) save();
     $('mascot').onclick = function () { this.blur(); if (eggClickCheck() || eggWallMaybe()) return; mascotSays(); };
     eggInit();
     setTimeout(function () { ['victory', 'happy', 'grimace', 'furious', 'defeat'].forEach(function (n) { new Image().src = 'img/' + n + '.webp'; }); }, 900);
@@ -1894,8 +1971,17 @@
       }
     });
     setInterval(countdown, 1000); countdown();
-    // scarica le definizioni mentre si gioca, così sono pronte a fine partita
-    setTimeout(function () { loadDefs(function () { }); }, 1200);
+    // Prefetch solo di rete: non eseguire il dizionario da 1,45 MB mentre si digita.
+    function prefetchDefs() {
+      if (window.PARLYTA_DEFS || defsState !== 'idle' || document.hidden || (navigator.connection && navigator.connection.saveData)) return;
+      var l = document.createElement('link');
+      if (l.relList && l.relList.supports && l.relList.supports('prefetch')) { l.rel = 'prefetch'; l.as = 'script'; l.href = 'data/defs.js'; document.head.appendChild(l); }
+    }
+    if (window.requestIdleCallback) requestIdleCallback(prefetchDefs, {timeout: 10000}); else setTimeout(prefetchDefs, 4000);
+    window.addEventListener('pagehide', flushDraft);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) countdown(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) flushDraft(); else countdown(); });
+    window.addEventListener('focus', countdown);
   }
   init();
 })();
